@@ -149,7 +149,7 @@ function detail() {
   const att = t.attempts.length ? t.attempts.map(a => {
     const p = a.parts || {};
     const rows = [["Prediction", p.prediction], ["Supported if", p.supported], ["Refuted if", p.refuted], ["Strongest rival", p.rival],
-      ["What was run", p.ran], ["Result", p.result], ["What stopped it", p.stopped], ["Next", p.next]].filter(r => r[1]);
+      ["What was run", p.ran], ["Result", p.result], ["What stopped it", p.stopped], ["Next", p.next], ["Notes", p.notes]].filter(r => r[1]);
     return `<article class="att"><header><h4>${hl(a.title || a.file)}</h4><span class="chip s-${esc(a.status)}">${esc(a.status)}</span>${a.branch && a.branch !== "working tree" ? `<span class="badge">branch ${esc(a.branch)}</span>` : ""}</header>
       <div class="sub">${esc(a.by)}${a.agent ? ` · ${esc(a.agent)}` : ""} · started ${day(a.started || a.date)}${a.updated && a.updated !== a.started ? ` · last commit ${day(a.updated)}` : ""}${a.pr ? ` · PR ${esc(a.pr)}` : ""}</div>
       <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd class="md">${md(v)}</dd>`).join("")}</dl>
