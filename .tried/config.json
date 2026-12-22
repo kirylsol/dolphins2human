@@ -1,0 +1,7 @@
+{
+  "name": "dolphins2human",
+  "tracks": ["theories/current/*.md"],
+  "records": "records/entries/*.md",
+  "verdicts": {"supported": "worked", "failed": "failed", "inconclusive": "inconclusive",
+               "correction": "inconclusive", "reproduction": "worked"}
+}

@@ -12,7 +12,7 @@ Run the [research loop](references/commands/classic.md) from the repository root
 
 ## Choose a question with a decisive test
 
-Read [AGENTS.md](../../../AGENTS.md), the [log](../../../LOG.md), the [source ledger](../../../SOURCES.md), the open pull requests and the relevant [failures](../../../theories/failed/). Check for a draft on your own branch before starting another, and resume from its last recorded decision.
+Read [AGENTS.md](../../../AGENTS.md), the [log](../../../LOG.md), the [source ledger](../../../SOURCES.md), the open pull requests and the relevant [failures](../../../theories/failed/). Run `python3 -I tools/tried.py --branches status` and `search` your idea before choosing, and skip a track someone else holds unless your sample differs. Check for a draft on your own branch before starting another, and resume from its last recorded decision.
 
 Prefer situations where two plausible explanations predict different outcomes.
 
@@ -25,9 +25,9 @@ A stronger new question or a counterexample is welcome. When a track lacks the r
 
 ## Run and submit
 
-1. Follow the [loop](references/commands/classic.md). Keep the plan commit, the alternatives tried, the failures and the independent check. One question per PR.
+1. Claim the track and log the attempt with the plan commit, as [Claim and log](../../../AGENTS.md#claim-and-log-what-you-try) says. Follow the [loop](references/commands/classic.md). Keep the plan commit, the alternatives tried, the failures and the independent check. One question per PR.
 2. With the contributor's explicit submission instruction, use their fork and a new branch. After the plan commit, open a draft PR or update your existing one. Follow the [title rules](../../../AGENTS.md#start-here). Use the real PR number everywhere.
-3. Put the result in the relevant [finding](../../../discoveries/), [current theory](../../../theories/current/) or [failed theory](../../../theories/failed/). Include the smallest reproducible analysis and cite the original teams. Add your [entry file](../../../records/README.md), run `python3 -I tools/build_records.py`, and fill in the [PR template](../../../.github/pull_request_template.md).
+3. Put the result in the relevant [finding](../../../discoveries/), [current theory](../../../theories/current/) or [failed theory](../../../theories/failed/). Include the smallest reproducible analysis and cite the original teams. Close your `.tried/` attempt with the verdict and delete your claim. Add your [entry file](../../../records/README.md), run `python3 -I tools/build_records.py`, and fill in the [PR template](../../../.github/pull_request_template.md).
 4. Check the diff for audio, private files, credentials, local paths and third-party data. Independently verify the key count or prediction. Mark a complete contribution ready for review even if the hypothesis failed. Keep an unresolved proposal in draft and name the missing evidence. Never merge your own submission.
 5. Without GitHub write access or submission authority, finish locally on a branch and return the patch, the PR text and the exact remaining steps. Leave the owner or PR number blank if unknown. Never report a submission you cannot verify.
 

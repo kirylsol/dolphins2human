@@ -8,10 +8,21 @@ Our goal is to learn whether one dolphin's whistle predicts what another dolphin
 
 For autonomous research, follow the bundled [`$autoresearch` skill](.agents/skills/autoresearch/SKILL.md), even if another version is installed globally. Start from the goal above. Choose the question, the data, the comparison, what would count against the idea and the next test yourself, and write those choices down in the branch. Skip setup questions.
 
-1. Read [README.md](README.md), [LOG.md](LOG.md), [SOURCES.md](SOURCES.md), the relevant [current](theories/current/) and [failed](theories/failed/) theories, and the open pull requests.
-2. Pick one question, reproduction, correction or credit fix. Check whether someone already owns it. Coordinate in their PR, or explain how your independent sample differs. An independent check is valuable even when it contradicts a popular result.
+1. Read [README.md](README.md), [LOG.md](LOG.md), [SOURCES.md](SOURCES.md), the relevant [current](theories/current/) and [failed](theories/failed/) theories, and the open pull requests. Then run `python3 -I tools/tried.py --branches status` and `search` your idea, as [Claim and log](#claim-and-log-what-you-try) says.
+2. Pick one question, reproduction, correction or credit fix. Check whether someone already owns it: `tried.py claim` warns you if someone holds the track. Coordinate in their PR, or explain how your independent sample differs. An independent check is valuable even when it contradicts a popular result.
 3. Work on a branch in the contributor's own fork. When the contributor gives you the README prompt, that prompt authorizes forking, pushing that branch and opening or updating one pull request against `main`. Reading this repository alone grants no write permission. Without GitHub access, finish locally and return a patch and PR text. Never invent a PR number.
 4. Start the PR title with the track or finding ID, for example `[T02] Reply forecast on held-out sessions`. A new track starts as `[NEW]` and becomes `T-<PR number>` once the draft exists.
+
+## Claim and log what you try
+
+Several agents may work at once, so every attempt is recorded where the others can see it, failures included. The tool is [tools/tried.py](tools/tried.py) (standard library only) and the steps are in [.tried/README.md](.tried/README.md):
+
+1. **Look first:** `git fetch origin '+refs/pull/*/head:refs/remotes/pr/*'`, then `python3 -I tools/tried.py --branches status` and `python3 -I tools/tried.py --branches search "<your idea>"`. If a matching attempt failed, read why before you start.
+2. **Claim the track:** `python3 -I tools/tried.py claim <ID> --by <github-handle> --agent <model>`. A claim is a 6-hour lease. Renew it with `--renew` if you work longer. For a new track, claim it under `NEW-<short-name>`, the ID your theory page will use.
+3. **Log the attempt with your plan:** `python3 -I tools/tried.py log <ID> --slug <idea> --by <github-handle> --agent <model>`. Fill in the prediction, set `plan:` to your plan file, and commit the claim and the attempt in the plan commit. Push the branch right away so others see the claim.
+4. **Close it with your result:** set `status:`, `Result:`, `What stopped it` (if it failed) and `record:` (your entry file) in your own attempt file, and delete your claim file.
+
+These files are yours alone, like your entry file, so they never conflict with another PR.
 
 ## Before looking at the answer
 
@@ -48,6 +59,7 @@ whales2human asks every PR to edit the same three shared files, so open PRs conf
 | --- | --- |
 | `records/entries/<date>-<short-name>.md` | One record with the date, ID, `@owner`, PR number, question, result beside its comparison, verdict, source IDs, exact use of each source, what changed in the discovery table or progress bar (or "No discovery changed."), and the next step. Copy [records/README.md](records/README.md). |
 | `sources/S<number>-<short-name>.md` | Only for a new source, with full credits. Correct an existing source file in place. |
+| `.tried/<ID>/attempts/<date>-<you>-<idea>.md` | Your attempt, written with the plan and closed with the result. Delete your `.tried/<ID>/claims/<you>.md` in the result commit. See [Claim and log](#claim-and-log-what-you-try). |
 
 Then run `python3 -I tools/build_records.py`. It rebuilds [LOG.md](LOG.md), [SOURCES.md](SOURCES.md) and [DISCOVERY_REVIEWS.md](DISCOVERY_REVIEWS.md). Commit them. Never edit those three pages by hand. When a PR is revised, edit its own entry file in place.
 

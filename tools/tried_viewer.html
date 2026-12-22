@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tried: dolphins2human research log</title>
+<meta name="claude:search" content="A research log viewer that shows what agents tried on each research track: a board of tracks by state, who holds each one, every attempt with its prediction and result, and a list of dead ends. Search answers whether something was already tried. Looks like an engineering datasheet with a cobalt title strip. Also known as an attempt log, lab notebook board or kanban for experiments.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d12,#e9ecf5);--mute:light-dark(#545b6b,#9aa3b8);
+--zone:light-dark(#eef2ff,#121831);--line:light-dark(#d5dcf2,#232c4d);--cobalt:#1240e0;--cobalt-ink:light-dark(#1240e0,#7d9bff);
+--run:light-dark(#1240e0,#7d9bff);--ok:light-dark(#0a7a3d,#4fd08a);--bad:light-dark(#c0221a,#ff7a70);--maybe:light-dark(#8a5a00,#f0b84a);--card:light-dark(#fff,#0f1426)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Space Grotesk",Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere;font-size:.9em;background:var(--zone);padding:1px 4px;border-radius:3px}
+a{color:var(--cobalt-ink)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--cobalt);color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:flex-end;justify-content:space-between;padding-top:22px;padding-bottom:20px}
+header h1{font-size:clamp(32px,5vw,48px)}
+header p{margin:6px 0 0;opacity:.85;font-size:15px}
+.figs{display:flex;flex-wrap:wrap;gap:4px 26px}
+.figs div{display:flex;flex-direction:column}
+.figs .num{font-size:34px}.figs span{font-size:13px;opacity:.85}
+.ask{background:var(--zone);border-bottom:1px solid var(--line)}
+.ask .wrap{padding-top:16px;padding-bottom:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.ask label{font-weight:600;font-family:"Space Grotesk",sans-serif;font-size:18px}
+.ask input{flex:1 1 280px;font:16px Inter,sans-serif;padding:11px 14px;border:1.5px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);min-height:44px}
+.ask input:focus{outline:3px solid var(--cobalt);outline-offset:1px;border-color:var(--cobalt)}
+.hits{width:100%;font-size:14px;color:var(--mute)}
+main .wrap{padding-top:22px;padding-bottom:40px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.col{background:var(--zone);border-radius:8px;padding:10px;min-height:120px}
+.col h2{font-size:15px;display:flex;justify-content:space-between;padding:4px 4px 10px;border-bottom:2px solid var(--line);margin-bottom:10px}
+.col h2 small{color:var(--mute);font-weight:500}
+.col .empty{font-size:13px;color:var(--mute);padding:4px}
+.card{display:block;width:100%;text-align:left;background:var(--card);color:var(--ink);border:1.5px solid var(--line);border-radius:6px;padding:10px 11px;margin-bottom:8px;cursor:pointer;font:inherit;font-size:14px;line-height:1.4}
+.card:hover{border-color:var(--cobalt-ink)}.card:focus-visible{outline:3px solid var(--cobalt);outline-offset:1px}
+.card[aria-current=true]{border-color:var(--cobalt);box-shadow:0 0 0 2px var(--cobalt) inset}
+.card b{font-family:"Space Grotesk",sans-serif;color:var(--cobalt-ink);margin-right:6px}
+.card .who{display:block;margin-top:6px;font-size:12.5px;color:var(--mute)}
+.dots{display:flex;gap:4px;margin-top:7px;flex-wrap:wrap}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:99px;border:1.5px solid currentColor;line-height:1.5}
+.s-running{color:var(--run)}.s-worked,.s-checked{color:var(--ok)}.s-failed,.s-refuted,.s-dead-end,.s-dead{color:var(--bad)}.s-inconclusive,.s-leased{color:var(--maybe)}.s-open{color:var(--mute)}
+.badge{font-size:11.5px;color:var(--mute);border:1px dashed var(--line);border-radius:4px;padding:0 6px}
+#detail{margin-top:26px;border-top:4px solid var(--cobalt);padding-top:18px}
+#detail h2{font-size:clamp(24px,3.4vw,34px);margin-bottom:8px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin:14px 0 18px}
+.meta div{background:var(--zone);border-radius:6px;padding:12px 14px;font-size:15px}
+.meta h3{font-size:13px;color:var(--mute);font-weight:600;margin-bottom:6px;font-family:Inter,sans-serif}
+.att{border:1.5px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:12px}
+.att header{all:unset;display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.att h4{margin:0;font:600 17px "Space Grotesk",sans-serif;flex:1 1 260px}
+.att .sub{font-size:13px;color:var(--mute);margin-bottom:10px}
+.att dl{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:6px 14px;margin:0;font-size:15px}
+.att dt{color:var(--mute);font-weight:600;font-size:13.5px;padding-top:2px}.att dd{margin:0}
+details{margin-top:10px}summary{cursor:pointer;color:var(--cobalt-ink);font-weight:600;font-size:14px;min-height:32px}
+.md p{margin:.4em 0}.md ul{padding-left:1.2em;margin:.4em 0}
+.grave{margin-top:34px}
+.grave h2{font-size:24px;margin-bottom:6px}
+.grave p.note{color:var(--mute);margin:0 0 12px;font-size:15px}
+.grave ul{list-style:none;padding:0;margin:0}
+.grave li{border-left:4px solid var(--bad);background:var(--zone);padding:10px 14px;margin-bottom:8px;border-radius:0 6px 6px 0;font-size:15px}
+mark{background:light-dark(#ffe58a,#5a4a00);color:inherit;padding:0 1px}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:13.5px}
+footer .wrap{padding-top:14px;padding-bottom:24px}
+@media(max-width:900px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.board{grid-template-columns:minmax(0,1fr)}.att dl{grid-template-columns:minmax(0,1fr)}.att dt{padding-top:6px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div><h1>What was tried on <span id="proj">this project</span></h1><p id="gen">Loading the log</p></div>
+  <div class="figs" id="figs"></div>
+</div></header>
+<section class="ask"><div class="wrap">
+  <label for="q">Was this already tried?</label>
+  <input id="q" type="search" placeholder="Search tracks and attempts, for example: overlap, species, null" autocomplete="off">
+  <div class="hits" id="hits" aria-live="polite"></div>
+</div></section>
+<main><div class="wrap">
+  <div class="board" id="board"></div>
+  <section id="detail" hidden></section>
+  <section class="grave" id="grave"></section>
+</div></main>
+<footer><div class="wrap">Built by <code>tried ui</code> from plain <code>.tried/</code> files. Every attempt is its own file, so agents never edit a shared page. Attempts marked "branch" are not merged to main yet.</div></footer>
+<script>
+{
+const LOG = /*TRIED_DATA*/null;
+const STATES = [["open","Open"],["leased","Leased now"],["checked","Checked"],["refuted","Refuted"],["dead","Dead"]];
+const NEG = new Set(["failed","refuted","dead-end"]);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let query = "";
+const hl = s => { const e = esc(s); if (!query) return e;
+  const q = esc(query).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return e.replace(new RegExp(q, "gi"), m => `<mark>${m}</mark>`); };
+const md = s => { const lines = String(s ?? "").split("\n"); let out = [], list = false;
+  for (const raw of lines) { let l = hl(raw).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+    if (/^\s*[-*]\s+/.test(raw)) { if (!list) { out.push("<ul>"); list = true; } out.push("<li>" + l.replace(/^\s*[-*]\s+/, "") + "</li>"); continue; }
+    if (list) { out.push("</ul>"); list = false; }
+    if (raw.trim()) out.push("<p>" + l.replace(/^#+\s*/, "") + "</p>"); }
+  if (list) out.push("</ul>"); return out.join(""); };
+const ago = iso => { const t = Date.parse(iso); if (!t) return ""; const m = Math.round((t - Date.now()) / 60000);
+  const a = Math.abs(m), u = a < 60 ? `${a} min` : a < 2880 ? `${Math.round(a / 60)} h` : `${Math.round(a / 1440)} days`;
+  return m >= 0 ? `for ${u} more` : `${u} ago`; };
+const day = iso => { const t = Date.parse(iso); return t ? new Date(t).toLocaleString(undefined, {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}) : esc(iso); };
+const active = c => Date.parse(c.expires) > Date.now();
+const stateOf = t => t.state === "open" && t.claims.some(active) ? "leased" : (t.state === "leased" && !t.claims.some(active) ? "open" : t.state);
+const text = t => [t.id, t.title, t.question, t.needs, t.body, ...t.attempts.map(a => [a.title, a.by, a.status, a.body].join(" "))].join(" ").toLowerCase();
+const attemptsAll = () => LOG.tracks.flatMap(t => t.attempts.map(a => ({...a, t})));
+
+function figures() {
+  const all = attemptsAll();
+  const f = [[LOG.tracks.length, "tracks"], [LOG.tracks.filter(t => t.claims.some(active)).length, "held right now"],
+    [all.length, "attempts"], [all.filter(a => a.status === "running").length, "running"], [all.filter(a => NEG.has(a.status)).length, "dead ends"]];
+  $("figs").innerHTML = f.map(([n, l]) => `<div><span class="num">${n}</span><span>${l}</span></div>`).join("");
+  $("proj").textContent = LOG.root || "this project";
+  $("gen").textContent = `Read from the ${LOG.root} repo and its unmerged branches on ${day(LOG.generated)}`;
+}
+
+function board() {
+  const sel = location.hash.slice(1);
+  const shown = LOG.tracks.filter(t => !query || text(t).includes(query.toLowerCase()));
+  $("board").innerHTML = STATES.map(([s, label]) => {
+    const ts = shown.filter(t => stateOf(t) === s);
+    return `<section class="col"><h2>${label}<small>${ts.length}</small></h2>${ts.map(t => {
+      const holder = t.claims.filter(active).map(c => `${esc(c.by)} holds it ${ago(c.expires)}`).join("; ");
+      const onBranch = t.defined_in && t.defined_in !== "working tree" || /branch/.test(t.origin || "");
+      return `<button class="card" data-id="${esc(t.id)}" aria-current="${t.id === sel}"><b>${esc(t.id)}</b>${hl(t.title)}
+        <span class="who">${holder || (t.attempts.length ? "Nobody holds it" : "Nobody yet, free to take")}${onBranch ? ' · <span class="badge">new, on a branch</span>' : ""}</span>
+        <span class="dots">${t.attempts.map(a => `<span class="chip s-${esc(a.status)}">${esc(a.status)}</span>`).join("") || '<span class="badge">no attempts</span>'}</span></button>`;
+    }).join("") || '<div class="empty">None</div>'}</section>`;
+  }).join("");
+  const nA = attemptsAll().filter(a => !query || [a.title, a.body, a.by].join(" ").toLowerCase().includes(query.toLowerCase())).length;
+  $("hits").textContent = query ? `${shown.length} track${shown.length === 1 ? "" : "s"} and ${nA} attempt${nA === 1 ? "" : "s"} mention "${query}".${nA ? "" : " Nothing logged on it yet."}` : "";
+}
+
+function detail() {
+  const t = LOG.tracks.find(x => x.id === location.hash.slice(1));
+  const d = $("detail");
+  if (!t) { d.hidden = true; return; }
+  d.hidden = false;
+  const claims = t.claims.length ? t.claims.map(c => `<p>${esc(c.by)}${c.agent ? ` (${esc(c.agent)})` : ""}: ${active(c) ? `holds it ${ago(c.expires)}` : `lease ended ${ago(c.expires)}`}, since ${day(c.since)}</p>`).join("") : "<p>Nobody. Claim it with <code>tried claim " + esc(t.id) + "</code>.</p>";
+  const att = t.attempts.length ? t.attempts.map(a => {
+    const p = a.parts || {};
+    const rows = [["Prediction", p.prediction], ["Supported if", p.supported], ["Refuted if", p.refuted], ["Strongest rival", p.rival],
+      ["What was run", p.ran], ["Result", p.result], ["What stopped it", p.stopped], ["Next", p.next]].filter(r => r[1]);
+    return `<article class="att"><header><h4>${hl(a.title || a.file)}</h4><span class="chip s-${esc(a.status)}">${esc(a.status)}</span>${a.branch && a.branch !== "working tree" ? `<span class="badge">branch ${esc(a.branch)}</span>` : ""}</header>
+      <div class="sub">${esc(a.by)}${a.agent ? ` · ${esc(a.agent)}` : ""} · started ${day(a.started || a.date)}${a.updated && a.updated !== a.started ? ` · last commit ${day(a.updated)}` : ""}${a.pr ? ` · PR ${esc(a.pr)}` : ""}</div>
+      <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd class="md">${md(v)}</dd>`).join("")}</dl>
+      ${p.full_plan ? `<details><summary>Full plan as written before the test</summary><div class="md">${md(p.full_plan)}</div></details>` : ""}
+      <details><summary>File</summary><code>.tried/${esc(a.file)}</code></details></article>`;
+  }).join("") : `<p>No attempts yet. Start one with <code>tried claim ${esc(t.id)}</code> then <code>tried log ${esc(t.id)} --slug your-idea</code>.</p>`;
+  d.innerHTML = `<h2>${esc(t.id)} · ${hl(t.title)}</h2>
+    <span class="chip s-${esc(stateOf(t))}">${esc(stateOf(t))}</span> ${t.stage ? `<span class="badge">stage ${esc(t.stage)}</span>` : ""} ${t.origin ? `<span class="badge">${esc(t.origin)}</span>` : ""}
+    <div class="meta">${t.question ? `<div><h3>Question</h3>${hl(t.question)}</div>` : ""}${t.needs ? `<div><h3>Evidence that would move it</h3>${hl(t.needs)}</div>` : ""}<div><h3>Who holds it</h3>${claims}</div></div>
+    ${att}
+    ${t.body && !/^Proposed on branch/.test(t.body) ? `<details><summary>Track page</summary><div class="md">${md(t.body)}</div></details>` : ""}`;
+}
+
+function grave() {
+  const dead = attemptsAll().filter(a => NEG.has(a.status));
+  $("grave").innerHTML = `<h2>Dead ends</h2><p class="note">Failed, refuted and dead-end attempts, with what stopped them, so the next agent doesn't repeat them.</p>` +
+    (dead.length ? `<ul>${dead.map(a => `<li><b>${esc(a.t.id)}</b> · ${esc(a.title)} <span class="chip s-${esc(a.status)}">${esc(a.status)}</span><br>${hl((a.parts || {}).stopped || (a.parts || {}).result || "")}</li>`).join("")}</ul>`
+      : `<ul><li style="border-left-color:var(--line)">None yet. When a running attempt fails or is refuted, it lands here with what stopped it.</li></ul>`);
+}
+
+function render() { figures(); board(); detail(); grave(); }
+$("board").addEventListener("click", e => { const b = e.target.closest(".card"); if (!b) return;
+  location.hash = b.dataset.id; });
+addEventListener("hashchange", () => { board(); detail(); $("detail").scrollIntoView({block:"start"}); });
+$("q").addEventListener("input", e => { query = e.target.value.trim(); board(); detail(); grave(); });
+if (LOG) render(); else $("gen").textContent = "No data embedded. Run: tried ui";
+addEventListener("claude:export", e => e.detail.setRows("#board", attemptsAll().map(a => ({Track: a.t.id, Attempt: a.title, Status: a.status, By: a.by, Result: (a.parts || {}).result || ""}))));
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

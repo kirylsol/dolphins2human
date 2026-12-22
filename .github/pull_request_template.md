@@ -23,6 +23,7 @@ For an idea, link the plan and list the missing evidence. For a credit or docume
 ## Before requesting review
 
 - [ ] I added one file under `records/entries/` with this PR's number and ran `python3 -I tools/build_records.py`.
+- [ ] I closed my `.tried/` attempt with its status and record, and deleted my claim file.
 - [ ] I added or corrected a file in `sources/` for any new or changed source.
 - [ ] I checked the README discovery table and edited it only if a finding changed.
 - [ ] I changed `assets/progress.json` only for a check the evidence passes or withdraws, and reran `python3 -I assets/progress_bar.py`.
