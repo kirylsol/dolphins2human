@@ -1684,7 +1684,7 @@ preregistered abstention triggered. Adjusted RD +0.0182, session CI
 dose non-monotone (residuals +0.0016/-0.0211/+0.0181), validation
 -0.1099 vs test +0.0953, clean-turn -0.0171. Verdict: inconclusive by
 abstention; dyad co-activity is mostly a session property on these
-labels and annotation density remains live (H54). Pushed commits: TBD
+labels and annotation density remains live (H54). Pushed commits: plan `9daf882`, script+result `e972d47`, record entry to follow
 (snapshot-push disclosure placeholder).
 
 Next: same frozen design on exhaustively detected continuous audio
