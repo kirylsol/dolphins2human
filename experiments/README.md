@@ -1421,3 +1421,22 @@ primary and latency grows to (4,8] +0.0637 — rare-so-far A sits in
 already-active, multi-type stretches. Same-type −0.0283,
 cross-minus-same +0.0692; both splits positive (+0.0386/+0.0432);
 identity gain −0.0133 bits. Recount PASS; deterministic apart from runtime.
+
+## H56 (T01): voice fingerprint beyond contour
+
+Plan `experiments/h56-voice-fingerprint-plan.md`. H5 split (fit Nov-Jan,
+Feb secondary, March primary); contour vs non-contour voice features
+(harmonic ratios, bandwidth, centroid offset, envelope) vs combined;
+5-type macro-F1 (Nana 26 March whistles <30 abstains, Shy excluded as H5);
+H20 masked/mask controls rerun; within-session voice shuffle; SNR strata.
+
+```sh
+python3 -I experiments/h56_voice_fingerprint.py "$D/S01/classification-unbalanced"
+```
+
+March: contour 0.781, voice-only 0.524, combined 0.788; gain +0.007,
+session-bootstrap CI [-0.032,+0.044] — inconclusive (below +0.03 bar, CI
+covers zero and +0.03). Feb gain +0.011. Shuffle gain -0.034 (voice
+features carry real per-whistle signal, but mostly redundant with contour).
+Masked control 0.215, mask-occupancy 0.667. SNR gains low +0.017, mid
+-0.022, high +0.032. Deterministic apart from runtime.
