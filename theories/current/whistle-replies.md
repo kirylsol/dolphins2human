@@ -1669,3 +1669,23 @@ labels are types on one hydrophone, missing B is not silence.
 Next test: frozen share exposure on exhaustively detected continuous
 audio with localized callers, ≥80% power at +0.03, ≥30 primary
 sessions, pre-window contrast pre-registered.
+
+## Dyadic shared state (H57, 2026-12-26)
+
+Whales-transfer design: X-Y alternations in prior 600 s (Y = most active
+other type) predicting Y onset 0.5-2.0 s after A offset, against a
+stranger-session twin (same pair, alternations from a different
+same-month session, 20 draws). Held-out eligible 1,012 (213 high >=4
+alternations, 312 mid, 487 low <=1, 46 outcomes, 90 sessions); primary
+session x X strata only 196 (127/69, 14 outcomes, 12 sessions), so
+preregistered abstention triggered. Adjusted RD +0.0182, session CI
+[-0.0990,+0.1167], permutation p=0.6791. Stranger median -0.0162
+(real-minus-stranger +0.0344), but pre-window +0.0270 exceeds primary,
+dose non-monotone (residuals +0.0016/-0.0211/+0.0181), validation
+-0.1099 vs test +0.0953, clean-turn -0.0171. Verdict: inconclusive by
+abstention; dyad co-activity is mostly a session property on these
+labels and annotation density remains live (H54). Pushed commits: TBD
+(snapshot-push disclosure placeholder).
+
+Next: same frozen design on exhaustively detected continuous audio
+with localized callers and >=30 primary sessions.
