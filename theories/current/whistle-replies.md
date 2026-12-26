@@ -1715,4 +1715,4 @@ audio, or a preregistered extreme-slowdown threshold with a
 better-powered placebo (e.g. all other types pooled) and any-type
 contrast as primary rival.
 
-Pushed commits: TBD (snapshot-push disclosure placeholder).
+Pushed commits: plan `e0065e4`, script+result `061a894`, record entry to follow (snapshot-push disclosure placeholder).
