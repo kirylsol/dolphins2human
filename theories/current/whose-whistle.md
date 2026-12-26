@@ -109,3 +109,16 @@ On March 2020 (`32` sessions, `769` whistles), H5's whistle-contour classifier (
 - **Mask-leakage audit:** `mask_only_w1.0` (zero audio power, reading only which frequency bins were masked = a coarse frequency histogram of the whistle) scores `0.612` in March, proving why naive masking without clean band interpolation would leak whistle pitch; yet full whistle contour timing/shape still beats `mask_only_w1.0` by **+0.127** (`95%` CI `+0.073 to +0.185`), and cleanly interpolated `wb_masked_w1.0` sits at `0.196` (`wb_plus_mask - wb_masked_w1.0 = +0.428`).
 - **March LOSO & counterexamples:** Removing any one of the 32 March sessions keeps `(whistle − wb_masked_w1.0)` in **`+0.518 to +0.559`** (worst session `Exp_09_Mar_2020_1545pm`). Only 1 of 32 March sessions with `>= 5` whistles tied or beat `whistle` (`Exp_09_Mar_2020_0945am`: `4/6` vs `4/6`). Per-type March F1 for `wb_masked_w1.0` is highest on `SW_Neo` (`0.448`, mostly class-prior majority guessing on 422/769 March clips; `low_noise` also gets `0.354`) and `0.038–0.273` on all other types.
 - **Remaining limitation:** Rules out within-band `3–22 kHz` background shortcuts inside this Eilat pool, but all recordings remain one pool, one season, one hydrophone setup, and expert-assigned signature *types*. A later-year or second-population transfer test remains open.
+
+## Voice fingerprint beyond contour (H56, 2026-12-26)
+
+Non-contour voice features (harmonic energy ratios 2f0/f0 and 3f0/f0,
+-10 dB bandwidth, centroid offset, envelope shape; frozen in
+`experiments/h56-voice-fingerprint-plan.md`) classify signature type alone
+at March macro-F1 0.524 (5 types; Nana abstains <30 March whistles), but
+add only +0.007 over contour-only (0.788 vs 0.781, session-bootstrap CI
+[-0.032,+0.044]): inconclusive against the +0.03 bar. Within-session
+shuffling voice features drops combined below contour (gain -0.034), so
+the features carry real per-whistle signal that is largely redundant with
+contour. H20 controls rerun: masked-f0 0.215, mask-occupancy 0.667.
+Pushed commits: TBD (snapshot-push disclosure placeholder).
