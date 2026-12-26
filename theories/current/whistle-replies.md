@@ -1669,3 +1669,41 @@ labels are types on one hydrophone, missing B is not silence.
 Next test: frozen share exposure on exhaustively detected continuous
 audio with localized callers, ≥80% power at +0.03, ≥30 primary
 sessions, pre-window contrast pre-registered.
+
+## Tracker-corrected H47 (H59, 2026-12-26)
+
+Question: does H47's failed verdict (contour complexity adjusted
+RD −0.0119, CI [−0.0416,+0.0249]) survive H21 tracker correction?
+Design verbatim H47; only f0 preprocessing changes (spike removal,
+octave-lock correction, noise-floor drop, frozen H21 definitions).
+Pushed commits: plan `86823b3`, script+result `f3a692e`, record entry to follow (snapshot-push disclosure placeholder).
+
+Result: weakened to inconclusive, not flipped. Raw replication
+exact (eligible 1,786, primary 1,301, RD −0.0119, CI
+[−0.0416,+0.0249], recount PASS). Corrected eligible 1,783,
+primary 1,283 (329 exposed/954 comparison, 87 outcomes, 126
+strata, 72 sessions/46 days), pooled 36/353=10.20% vs
+98/1394=7.03%, raw RD +0.0179, adjusted RD −0.0046, session CI
+[−0.0376,+0.0315], day CI [−0.0366,+0.0314], permutation
+p=0.7861/0.6036. CI upper just crosses the +0.03 failed boundary,
+so verdict class moves failed -> inconclusive while the estimate
+stays negative. Arm flips 67/1783 held-out (3.76%, above the 2%
+insensitivity floor); 3 raw-only eligible, 0 corrected-only.
+Shuffled-track control RD +0.0149, CI [−0.0204,+0.0486] — correction
+does not manufacture support. Dose residuals −0.0130/+0.0291/−0.0049
+(middle highest, n=36); latency no short-lag peak, (4,8] +0.0229;
+placebo +0.0086, pre +0.0026, any-label placebo +0.0025/pre −0.0366;
+same-type +0.0202, cross-minus-same −0.0248; validation +0.0442 vs
+test −0.0482; pair exclusions −0.0205 to +0.0070; clean-turn −0.0155;
+matched −0.0045; identity gain −0.0940 bits. Planted +0.03 clears
+bar 47.0%.
+
+Strongest limitation: correction itself is H21's STFT rule, which
+can misfire on genuine harmonics/overlaps; corrected estimate is
+still negative with split disagreement, so no complexity cue is
+supported either way. Labels are types on one hydrophone, missing
+B is not silence.
+
+Next test: H52/H53 tracker-corrected reruns are now worthwhile
+(same audit, f0-exposure verdicts), and any future complexity claim
+needs exhaustively detected continuous audio with localized callers.
