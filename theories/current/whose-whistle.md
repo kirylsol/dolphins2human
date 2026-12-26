@@ -121,4 +121,4 @@ add only +0.007 over contour-only (0.788 vs 0.781, session-bootstrap CI
 shuffling voice features drops combined below contour (gain -0.034), so
 the features carry real per-whistle signal that is largely redundant with
 contour. H20 controls rerun: masked-f0 0.215, mask-occupancy 0.667.
-Pushed commits: TBD (snapshot-push disclosure placeholder).
+Pushed commits: plan `1ff5221`, script+result `54c6a2c`, record entry to follow (snapshot-push disclosure placeholder).
