@@ -1421,3 +1421,31 @@ primary and latency grows to (4,8] +0.0637 — rare-so-far A sits in
 already-active, multi-type stretches. Same-type −0.0283,
 cross-minus-same +0.0692; both splits positive (+0.0386/+0.0432);
 identity gain −0.0133 bits. Recount PASS; deterministic apart from runtime.
+
+## H59 (T02): tracker-corrected rerun of H47 contour complexity
+
+Plan: [h59-tracker-corrected-plan.md](h59-tracker-corrected-plan.md).
+Track: [whistle replies](../theories/current/whistle-replies.md#tracker-corrected-h47-h59-2026-12-26).
+Needs numpy/pandas/scipy, `labels.csv` + `f0.csv` + wav clips
+(revision `1026daf811`, SHA-256 verified, audio read in memory).
+H47 design verbatim; only f0 preprocessing changes, frozen from
+H21: remove isolated spikes, octave-lock frames corrected
+(2x divided by 2, 0.5x multiplied by 2, whitened-STFT rule),
+noise-floor-lock frames dropped, before H15 contour/complexity.
+Raw replication, arm-flip share and shuffled-track control included.
+Runtime ~18 min (STFT per clip, 4 processes).
+
+```sh
+python3 -I experiments/h59_tracker_corrected.py "$D/S01/classification-unbalanced"
+```
+
+Raw replication exact: eligible 1,786, primary 1,301, adjusted RD
+−0.0119, CI [−0.0416,+0.0249] (H47 failed). Corrected: eligible
+1,783, primary 1,283 (329/954, 87 outcomes, 72 sessions), pooled
+36/353=10.20% vs 98/1394=7.03%, adjusted RD −0.0046, session CI
+[−0.0376,+0.0315], p=0.7861: inconclusive. Arm flips 67/1783
+(3.76%). Shuffled-track control +0.0149, CI [−0.0204,+0.0486],
+not supported. Audit: H47 failed verdict weakened to inconclusive
+(CI upper just crosses +0.03), not flipped to supported; estimate
+stays negative, validation +0.0442 vs test −0.0482, cross-minus-same
+−0.0248. Raw recount PASS; deterministic apart from runtime.
