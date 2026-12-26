@@ -1676,7 +1676,7 @@ Question: does H47's failed verdict (contour complexity adjusted
 RD −0.0119, CI [−0.0416,+0.0249]) survive H21 tracker correction?
 Design verbatim H47; only f0 preprocessing changes (spike removal,
 octave-lock correction, noise-floor drop, frozen H21 definitions).
-Pushed commits: TBD (snapshot-push disclosure placeholder).
+Pushed commits: plan `86823b3`, script+result `f3a692e`, record entry to follow (snapshot-push disclosure placeholder).
 
 Result: weakened to inconclusive, not flipped. Raw replication
 exact (eligible 1,786, primary 1,301, RD −0.0119, CI
