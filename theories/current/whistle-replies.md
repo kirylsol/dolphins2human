@@ -1669,3 +1669,50 @@ labels are types on one hydrophone, missing B is not silence.
 Next test: frozen share exposure on exhaustively detected continuous
 audio with localized callers, ≥80% power at +0.03, ≥30 primary
 sessions, pre-window contrast pre-registered.
+
+## Bout slowdown (H55, 2026-12-26)
+
+Question: does a same-type bout that slows down (last inter-onset
+interval / median earlier bout intervals > train upper tercile
+1.6752, bout intervals ≤60 s, A at least 4th onset) end within
+120 s (≤2 further same-type onsets) more often than a speeding-up
+bout (ratio ≤0.7061), beyond bout length, mean interval, type,
+duration, SNR, session progress and other-type activity? Bout-level
+analogue of whales2human's click-slowdown ending forecast; distinct
+from H15 within-whistle ending and H26/H33/H51 reply tests. This
+forecasts the caller's own bout, not a reply.
+
+Result: inconclusive by preregistered rules, estimate strongly
+positive. Held-out eligible 831 (265/245/321 by tercile, 282
+outcomes, 71 sessions/49 days); primary strata 535 (244/291, 169
+outcomes, 60 strata, 51 sessions/41 days), no abstention. Pooled
+112/265=42.26% vs 104/321=32.40%; raw RD +0.0988; adjusted RD
++0.0972, session CI [+0.0098,+0.1842], day CI [+0.0080,+0.1882],
+permutation p=0.0116 two-sided / 0.0063 one-sided. Validation
++0.1355, test +0.0528; leave-one-session/day/type-out all positive
+(+0.0766 to +0.1351); equal-session +0.0730, equal-day +0.0768;
+continuous slope +0.0346 per doubling; elapsed-length-only baseline
+RD +0.1047, so counting alone does not explain it; time-reversed
+ratio −0.0972. Planted +0.03 clears bar 50.5%. Recount PASS (831
+held-out, all boxes scanned), two runs deterministic apart from
+runtime. Counterexample strata 28/60 negative.
+
+Why not supported: dose residuals +0.0364/+0.0071/+0.1169
+(comparison/middle/exposed) are non-monotone — the middle tercile
+ends least, so the pattern is a threshold at extreme slowdown at
+best, not graded slowdown. Placebo other-type slowdown RD +0.3356
+vetoes by the frozen rule, though it rests on only 15
+primary-strata opportunities (placebo finite for 208/831 held-out
+A), so it is a weak veto. Any-type ending RD +0.0855 nearly matches
+the primary +0.0972: when A's bout slows, everything tends to stop,
+so session/annotation ending is not separated from bout ending.
+
+Strongest limitation: labeled bouts on one hydrophone — missing
+labels are not silence, types are not verified callers, and
+annotation coverage ending mimics bout ending (any-type control).
+Next test: frozen ratio/cuts on exhaustively detected continuous
+audio, or a preregistered extreme-slowdown threshold with a
+better-powered placebo (e.g. all other types pooled) and any-type
+contrast as primary rival.
+
+Pushed commits: TBD (snapshot-push disclosure placeholder).
