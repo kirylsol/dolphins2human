@@ -1421,3 +1421,14 @@ primary and latency grows to (4,8] +0.0637 — rare-so-far A sits in
 already-active, multi-type stretches. Same-type −0.0283,
 cross-minus-same +0.0692; both splits positive (+0.0386/+0.0432);
 identity gain −0.0133 bits. Recount PASS; deterministic apart from runtime.
+
+## H57 (T02): dyadic shared state vs stranger-session twin
+
+`h57_dyad_shared_state.py` — partner Y = most active other type prior
+600 s; exposure X-Y alternations prior 600 s (>=4 vs <=1, train terciles);
+outcome Y onset 0.5-2.0 s after A offset. Held-out eligible 1,012;
+primary strata 196 (127/69, 14 outcomes, 12 sessions), abstention
+triggered. Adjusted RD +0.0182, session CI [-0.0990,+0.1167], p=0.6791;
+stranger twin median -0.0162, real-minus-stranger +0.0344; pre-window
++0.0270 exceeds primary, dose non-monotone, splits disagree.
+Verdict: inconclusive by abstention. Recount PASS, deterministic.
