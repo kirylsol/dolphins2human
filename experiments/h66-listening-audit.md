@@ -3,6 +3,7 @@
 **Exploratory development audit · T02 · 2026-12-28**
 
 [Plan](h66-listening-plan.md) · [Recount](h66_listening_audit.py) ·
+[Alert index](h66-listening-alerts.csv) ·
 [H60 validation criteria](h60-detector-labeling-plan.md) ·
 [H67 annotation work](https://github.com/kirylsol/dolphins2human/pull/74)
 
@@ -74,9 +75,10 @@ or reply has been identified.
 
 ## Protect the independent test
 
-The proposed [H67 sample](https://github.com/kirylsol/dolphins2human/pull/74)
-uses some of the same recordings. We joined the published manifest to
-H66 by shard and zero-based row. Of 639 proposed segments, **72** are
+The published [H67 sample](h67-gold-gate-prep-plan.md), merged in
+[#74](https://github.com/kirylsol/dolphins2human/pull/74), uses some of
+the same recordings. We joined its seed-67 manifest to
+H66 by shard and zero-based row. Of its 639 segments, **72** are
 among H66's first 86 development rows. Of these, 63 contain one or more
 audited intervals. Exclude the entire development slice from confirmation.
 This checks row reuse only. It cannot rule out shared sessions, days or
@@ -84,7 +86,7 @@ other copies. Recording lengths below count whole segments once.
 
 | Selection from the original manifest | Segments | Seconds |
 | --- | ---: | ---: |
-| All proposed segments | 639 | 7,255.6 |
+| All published segments | 639 | 7,255.6 |
 | H67 primary years, 2021 onward | 570 | 6,655.6 |
 | Primary years excluding H66 development rows | 507 | 5,978.4 |
 | Stricter alternative excluding the entire first shard | 435 | 4,997.2 |
@@ -97,19 +99,29 @@ manifest's quiet and overlap categories are acoustic proxies that need
 human confirmation. H67 uses an oversampled detector variant for its
 proposals. The overlap check concerns audio, irrespective of model.
 
+**The published sample does not yet qualify as H60's independent test.**
+From 2021 onward it is shorter than two hours even before the row
+exclusion. Annotating and scoring it as it stands cannot pass H60. Here,
+independent means unused in supervised training, tuning or development.
+The backbone was
+[pretrained on this corpus](README.md#h65-t02-wav2vec2-detector-labeling-pilot),
+so it may already have heard any S01 segment.
+
 ## Proposed order of work
 
 1. **Diagnose the eight disagreements.** Mix the eight with the other
    92 alerts and hide votes and selection reasons. Two trained reviewers
    independently mark contours and uncertainty from the same audio and
-   spectrograms. Adjudicate only after both finish. Apply the
-   [five-of-eight decision](h66-listening-plan.md) to intervals containing
-   at least one confirmed whistle. Treat the result as a development
-   diagnostic. Keep these reviewers blind to the separate test set.
+   spectrograms. Adjudicate only after both finish. Give each of the
+   eight alerts one result, then apply the
+   [five-of-eight decision](h66-listening-plan.md#clarifications-2026-12-31)
+   to alerts, however many whistles one contains. Treat the result as a
+   development diagnostic. Keep these reviewers blind to the separate test set.
 2. **Separate events on development audio.** Mark complete stretches,
    including gaps outside alerts. Compare splitting long runs at contour
    boundaries against the original H66 merge on identical stretches.
-   Match at most one prediction per reference and vice versa. Count missed,
+   Match at most one prediction per reference and vice versa, under one
+   rule written down before the comparison. Count missed,
    split and merged events and false alerts per quiet hour. Freeze detector
    weights, threshold, event boundaries, matching and abstention rules
    before opening independent results.
@@ -117,12 +129,20 @@ proposals. The overlap check concerns audio, irrespective of model.
    original list and reasons for every exclusion. Use untouched groups,
    dropping whole shards or years used for threshold tuning. Check session
    and day overlap where possible. Resolve the difference between H60's
-   density strata and H67's acoustic proxy before drawing replacements.
+   density strata and H67's acoustic proxy in a dated
+   [sampling and scoring specification](h66-listening-plan.md#clarifications-2026-12-31)
+   before drawing replacements.
    Preselect reserves and their order. Require at least two hours of
    eligible audio, including 30 minutes each of confirmed overlap-dense
    and quiet stretches. Two independent, blinded annotators must mark
    every whistle, including simultaneous ones, with onset, offset, type
    or unknown, and uncertainty. Adjudicate disagreements without proposals.
+   **Check the annotation tool first.** The H67 version merged in #74
+   cuts 376 of its 639 spectrograms short and stretches them to the full
+   segment, so marks can land seconds away. Its export cannot tell a
+   reviewed stretch without whistles from one nobody reviewed. Require a
+   display checked against sounds at known times, a completion record for
+   every segment, and a scorer that refuses missing coverage or SNR.
 4. **Run H60 once.** Require event precision and recall each at least
    90%, overlap recall at least 80%, matched signature type accuracy at
    least 85% and mean absolute onset error at most 50 ms. Report misses,
@@ -142,7 +162,13 @@ caller identity](../theories/failed/F28-whistle-order.md) still applies.
 ## Reproduce the counts
 
 Run from the repository root. Python's standard library suffices. The
-first command recounts the four original sets of decisions. The optional
+first command recounts the four original sets of decisions. It joins them
+to the [alert index](h66-listening-alerts.csv), which gives each alert's
+rank, zero-based row in Pretraining shard 00000, year and sample bounds.
+The script checks that hashing those bounds reproduces the ranking below,
+then recomputes the 728 seconds, 75 segments, year counts and the range
+with one segment left out. The index was added on 2026-12-31 after review,
+from the table saved with the original audit. The optional
 second check uses only the published manifest from @Marina-Miranovich's
 [H67 toolkit v1](https://github.com/Marina-Miranovich/dolphins2human/releases/tag/labeling-toolkit-v1).
 It verifies the file checksum before reading it. No toolkit code runs.
@@ -157,10 +183,13 @@ python3 -I experiments/h66_listening_audit.py --manifest "$work/manifest.json"
 ```
 
 Expect the counts underlying the two tables above and dispute ranks **5, 19, 29, 40, 69, 89,
-95, 97**. We checked the 400 aligned decisions against the original trial
+95, 97**. By year the alerts number 10 in 2019, 3 in 2020, 34 in 2021 and
+53 in 2023. We checked the 400 aligned decisions against the original trial
 orders and independently recounted the presence pairs. A separate tally
-of the manifest matched the row counts and durations. No source data,
-models or audio are included.
+of the manifest matched the row counts and durations. No audio or models
+are included. The index is derived from S01 under its CC BY 4.0 terms.
+The 80 individual answers to the 20-clip screen are not included, so those
+scores can be checked only against the misses listed below.
 
 ### How the samples were built
 

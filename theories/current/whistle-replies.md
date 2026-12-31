@@ -3092,6 +3092,14 @@ with independently adjudicated references.
 
 ## Gold-gate preparation (H67, 2026-12-27)
 
+**Update, 2026-12-31.** Do not annotate or score this sample yet. It shares
+72 segments with H66 development, and its independent part from 2021 onward
+is at least 1,001 seconds short of H60's two hours, reserves included. The
+annotation tool also needs a corrected time axis and a record of reviewed
+segments. See the
+[listening audit](../../experiments/h66-listening-audit.md#protect-the-independent-test).
+The original note follows.
+
 H60 gate is now executable: frozen 2.02 h stratified sample
 (639 segments, >=32 min overlap-proxy and quiet-proxy, seed 67),
 blind two-annotator tool with adjudication diff, separate H66

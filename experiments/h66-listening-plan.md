@@ -43,3 +43,33 @@ seeing the votes. They can guide development only.
    day where available. Keep ambiguous events and detector abstentions
    visible. If coverage or any required score is missing, stop before
    corpus labeling or reply scoring. Any retuned rule needs a fresh holdout.
+
+## Clarifications, 2026-12-31
+
+Added after an independent review and before any human annotation. The text
+above is unchanged. Where they differ, this section applies.
+
+- **H67 status.** The annotation toolkit and its seed-67 manifest were merged
+  in #74. The supplemental sample and the H60 test remain open.
+- **Five of eight counts alerts.** Each of the eight alerts gets one result
+  after adjudication. *Positive* has at least one confirmed whistle.
+  *Negative* was reviewed from start to end with no whistle and no
+  unresolved candidate. Anything else is *unresolved*. Five or more positive
+  alerts favor missed whistles on this set. Five or more negative alerts
+  favor false alarms. Several whistles in one alert count once. The result
+  cannot show which sound Astra reported, that a whistle was faint, or which
+  listener is more accurate.
+- **Specification before replacements.** Before drawing any new segment,
+  commit a dated sampling and scoring specification that
+  1. names the grouping unit. S01 pretraining has no session or day IDs, so
+     H60 uses shard and year;
+  2. excludes every complete group used to tune the splitter, threshold or
+     merge rule, beyond the 86 development rows;
+  3. uses H60's detector-density deciles or records H67's acoustic proxy as
+     a deviation with its reason;
+  4. defines how confirmed quiet and overlap-dense minutes are counted;
+  5. computes overlap recall over all reference events in overlap-dense
+     stretches, as H60 states;
+  6. fixes one matching rule for both the development comparison and the
+     test. The H66 transfer check maximized matches with any shared time.
+     H67 matches greedily within 250 ms. They can favor different detectors.
