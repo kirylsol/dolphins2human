@@ -47,3 +47,16 @@ h67-annotate.html (blind marking, export JSON/CSV, adjudication
 diff), detector proposals file (separate), gate scorer validated
 on synthetic gold, annotator instructions + effort estimate.
 Verdict: proposal/preparation; gate itself not run.
+
+## Correction (2026-12-31)
+
+The design above is unchanged. Two defects in the first tool were fixed
+with no annotation on record here: spectrograms were cut short and
+stretched over the full segment, and exports did not show which segments
+were reviewed. Earlier spectrograms must be regenerated and marks made on
+them redone. The scorer now needs the manifest and reports `incomplete`
+when a segment is unreviewed, an SNR is missing or the files do not fit
+together. It covers H60's event metrics, not its audio quotas, the 2021+ rule
+or independence. No H60 threshold or
+matching rule changed. See
+[the labeling toolkit](h67-labeling-toolkit.md#correction-2026-12-31).

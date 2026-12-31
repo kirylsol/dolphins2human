@@ -3095,8 +3095,8 @@ with independently adjudicated references.
 **Update, 2026-12-31.** Do not annotate or score this sample yet. It shares
 72 segments with H66 development, and its independent part from 2021 onward
 is at least 1,001 seconds short of H60's two hours, reserves included. The
-annotation tool also needs a corrected time axis and a record of reviewed
-segments. See the
+annotation tool's time axis and record of reviewed segments are corrected in
+[#76](https://github.com/kirylsol/dolphins2human/pull/76). See the
 [listening audit](../../experiments/h66-listening-audit.md#protect-the-independent-test).
 The original note follows.
 

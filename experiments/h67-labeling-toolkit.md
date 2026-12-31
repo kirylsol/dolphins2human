@@ -7,6 +7,22 @@ rules: tools and docs are here, binary assets are attached to a
 release on the contributor fork. Nothing here is a validated label
 set.
 
+## Correction (2026-12-31)
+
+**Regenerate files made before 2026-12-31.** The first version of the
+tool dropped the end of 376 of the 639 segments (up to 49% of one) and
+stretched the rest over the full duration, so marks could land at the
+wrong time. Run the `sample` phase again and redo any marks made on the
+old spectrograms. The tool now refuses old spectrogram files.
+
+The export now records which segments were reviewed, including those with
+no whistles. Mark-only exports from the first version do not show this and
+are not accepted. Use `h67-annotate.html` and the instructions from this
+repo: the copies in the release zip are the first version. The frozen
+manifest is unchanged. The sample's overlap with H66 development
+recordings is a separate open issue; this correction does not make the
+sample ready to annotate.
+
 ## What exists
 
 | Asset | Where | Notes |
@@ -16,10 +32,10 @@ set.
 | `top4_over.safetensors` | fork release asset | H66 rare-class-oversampled iteration, 113,452,828 bytes, sha256 `1239a13aaa92e47f4e5e5a3b4ba375a4035fc594cf297488f17df789fab6d53a` |
 | `proposals.json` | fork release asset (small-files zip) | 1,873 detector proposals on the H67 gold sample, sha256 `ccfa1f1762c034ed41fa05a60ec467249851ab0cf5eff7d8038f428fddc4f5a1` |
 | `manifest.json` | fork release asset (small-files zip) | Frozen seed-67 gold sample: 639 segments, 7,255.6 s, sha256 `ca99c5a8809aae7474168640229efcc3dc98fe91e7e7233befcf937c446f0b63` |
-| `h67-annotate.html` | this repo + release zip | Blind annotation tool: spectrogram drag-mark onset/offset, type/unknown/uncertain, JSON/CSV export, adjudication diff |
-| `h67-annotator-instructions.md` | this repo + release zip | Annotator instructions and effort estimate (~6-11 person-hours total) |
+| `h67-annotate.html` | this repo (release zip has the first version, do not use) | Blind annotation tool: spectrogram drag-mark onset/offset, type/unknown/uncertain, per-segment review record, JSON/CSV export, adjudication diff |
+| `h67-annotator-instructions.md` | this repo (release zip has the first version) | Annotator instructions and effort estimate (~6-11 person-hours total) |
 | `dolphin-calibration.html` | fork release asset | 4 labeled practice + 20 blind known clips; measure your whistle/not-whistle agreement before annotating |
-| Gate scorer | `h67_gold_gate_prep.py score` | Implements H60 gate exactly; validated on synthetic gold |
+| Gate scorer | `h67_gold_gate_prep.py score` | Computes H60's event metrics; reports `incomplete`, never a pass, without full review coverage and SNR or when the files do not fit together; validated on synthetic gold. [What a pass does not cover](#what-a-pass-does-not-cover) |
 
 Fine-tuned weights are partial: they cover layers 8-11 plus head and
 must be combined with the base backbone (see H66 script). Safe-load
@@ -60,10 +76,22 @@ H67_SHARDS=... H67_DIR=... python3 -I experiments/h67_gold_gate_prep.py sample
 H67_DIR=... H67_MODEL=... H67_WEIGHTS=... \
   python3 -I experiments/h67_gold_gate_prep.py proposals
 python3 -I experiments/h67_gold_gate_prep.py synthetic
-python3 -I experiments/h67_gold_gate_prep.py score gold.json proposals.json
+python3 -I experiments/h67_gold_gate_prep.py score gold.json proposals.json manifest.json
 ```
 
+## What a pass does not cover
+
+The scorer checks H60's event metrics only, and lists the rest under
+`not_checked` in its output. Before a pass can support corpus labeling, show
+separately that the sample has two hours in total, 30 minutes each of
+confirmed overlap-dense and quiet audio, a primary result on 2021+ segments
+only, and no audio used in development.
+
 ## How to contribute
+
+**Do not start annotating or scoring this sample yet** (steps 2 to 4). It
+overlaps H66 development recordings and is short of independent audio. See
+the [listening audit](h66-listening-audit.md#protect-the-independent-test).
 
 1. **Calibrate first.** Open `dolphin-calibration.html`, do the
    practice examples, then the 20 blind clips. Binary
@@ -72,13 +100,16 @@ python3 -I experiments/h67_gold_gate_prep.py score gold.json proposals.json
 2. **Annotate blind.** Download the gold-sample audio segments
    (regenerate from `manifest.json` + pretraining shards; audio is
    not redistributed), open `h67-annotate.html`, mark every whistle
-   onset/offset with type-or-unknown and uncertain flags. Never view
-   proposals while annotating.
+   onset/offset with type-or-unknown and uncertain flags, then confirm
+   the stratum and press "Segment reviewed", also when there are no
+   whistles. Never view proposals while annotating.
 3. **Adjudicate.** Two annotators export JSON; use the tool's diff
-   view for A-only/B-only/type disagreements; confirm true
+   view for unreviewed segments, stratum differences and
+   A-only/B-only/type disagreements; confirm true
    overlap/quiet strata (manifest strata are proxies).
 4. **Score the gate.** Run the scorer on adjudicated gold vs
-   `proposals.json`. Report recall/precision/type/onset/SNR strata
+   `proposals.json` and the manifest. Each certain gold event needs an
+   `snr` value, which no tool here measures yet. Report recall/precision/type/onset/SNR strata
    whatever the outcome; a failed gate is a result.
 5. **Mini-audit alternative.** Check ~100 random proposals
    whistle/not-whistle to estimate continuous precision (+/-10%)
