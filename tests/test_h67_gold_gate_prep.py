@@ -1,7 +1,8 @@
 """H67 labeling tool: time axis of the spectrogram and record of what was reviewed.
 
 Coverage tests need only the standard library. Axis and scorer tests need NumPy
-and SciPy. Viewer tests run the page's own "core" script block in node.
+and SciPy. Viewer tests run the page's own scripts in node, with a stand-in for
+the page elements where the buttons are tested.
 """
 
 from __future__ import annotations
@@ -22,10 +23,46 @@ import h67_gold_gate_prep as h67  # noqa: E402
 HAS_DEPS = all(importlib.util.find_spec(m) for m in ("numpy", "scipy"))
 NODE = shutil.which("node")
 SEGMENTS = ["a", "b", "c"]
+MANIFEST = {"n_segments": 3, "segments": [
+    {"id": s, "shard": "x.parquet", "row": i, "sha": f"é{i}", "duration": 60.0, "wav": s, "spec": s + ".json"}
+    for i, s in enumerate(SEGMENTS)]}
 
 
 def review(segment, stratum="mid"):
     return {"segment": segment, "stratum": stratum, "annotator": "x"}
+
+
+def gold_file(marks=(), reviews=None):
+    return {"manifest": h67.manifest_id(MANIFEST), "sample": SEGMENTS, "marks": list(marks),
+            "reviews": [review(s) for s in SEGMENTS] if reviews is None else reviews}
+
+
+# Page elements as plain objects. D.m is the manifest, D.files what the server has.
+PAGE = """
+const el=()=>({value:'',style:{},options:[],click(){},pause(){this.played=null;},play(){this.played=this.currentTime;},
+ removeAttribute(){},getBoundingClientRect:()=>({left:0,width:1000}),getContext:()=>new Proxy({},
+ {get:(_,k)=>k==='createImageData'?()=>({data:new Uint8Array(9e4)}):()=>{},set:()=>true})});
+for(const id of D.ids)globalThis[id]=el();
+Object.defineProperty(au,'src',{set(u){setTimeout(()=>this.onloadedmetadata());}});
+globalThis.document={createElement:el,getElementById:id=>globalThis[id]};
+globalThis.said=[];globalThis.yes=true;globalThis.saves=0;
+globalThis.alert=t=>said.push(t);globalThis.confirm=t=>{said.push(t);return yes;};
+URL.createObjectURL=()=>{saves++;return '';};URL.revokeObjectURL=()=>{};
+globalThis.fetch=async u=>({ok:u in D.files,json:async()=>D.files[u],blob:async()=>{au.duration=D.files[u];}});
+const wait=()=>new Promise(r=>setTimeout(r,20));
+const go=async i=>{seg.value=i;seg.onchange();await wait();};
+const draw=(a,b)=>{spec.onmousedown({clientX:a});spec.onmouseup({clientX:b});};
+"""
+
+
+def page(js: str, manifest=MANIFEST, files=None, **data):
+    """Load the manifest in the whole page as annotator x, then run js."""
+    html = (EXPERIMENTS / "h67-annotate.html").read_text(encoding="utf-8")
+    script = html.rsplit("<script>", 1)[1].split("</script>")[0]
+    axis = {"w": 2, "h": 1, "px": [0, 0], "duration": 60, "t_start": 0.016, "t_end": 59.98}
+    served = {k: v for s in SEGMENTS for k, v in ((s, 60), (s + ".json", axis))}
+    return viewer(f"{PAGE}{script}\n(async()=>{{who.value='x';who.onchange();await setMan(D.m);await wait();\n{js}\n}})();",
+                  m=manifest, files={**served, **(files or {})}, ids=re.findall(r'id="(\w+)"', html), **data)
 
 
 def viewer(js: str, **data):
@@ -47,21 +84,44 @@ class CoverageTests(unittest.TestCase):
     def test_old_exports_and_bad_reviews_are_incomplete(self):
         reviews = [review(s) for s in SEGMENTS]
         cases = [
-            ([], SEGMENTS),  # mark-only export, no marks
-            ([{"segment": "a", "onset": 0, "offset": 1, "type": "unknown"}], SEGMENTS),
-            ({"marks": []}, SEGMENTS),
-            ({"reviews": reviews, "marks": []}, None),
-            ({"reviews": reviews + [review("a")], "marks": []}, SEGMENTS),
-            ({"reviews": reviews[:2] + [review("c", None)], "marks": []}, SEGMENTS),
-            ({"reviews": reviews[:2] + [dict(review("c"), annotator="")], "marks": []}, SEGMENTS),
-            ({"reviews": reviews, "marks": [{"segment": "z"}]}, SEGMENTS),
+            [],  # mark-only export, no marks
+            [{"segment": "a", "onset": 0, "offset": 1, "type": "unknown"}],
+            {"marks": []},
+            gold_file(reviews=reviews + [review("a")]),
+            gold_file(reviews=reviews[:2] + [review("c", None)]),
+            gold_file(reviews=reviews[:2] + [dict(review("c"), annotator="")]),
+            gold_file([{"segment": "z"}]),
         ]
-        for gold, segments in cases:
-            with self.subTest(gold=gold, segments=segments):
-                result = h67.score(gold, [], segments)
+        for gold in cases:
+            with self.subTest(gold=gold):
+                result = h67.score(gold, [], MANIFEST)
                 self.assertEqual(result["status"], "incomplete")
                 self.assertFalse(result["gate"]["pass"])
                 self.assertEqual(len(result["problems"]), 1)
+        self.assertEqual(h67.score(gold_file(), [], dict(MANIFEST, segments=[], n_segments=0))["status"], "incomplete")
+
+    def test_files_that_do_not_belong_together_are_incomplete(self):
+        mark = {"segment": "a", "onset": 1.0, "offset": 2.0, "type": "unknown", "snr": 1.0}
+        rows = MANIFEST["segments"]
+        self.assertEqual(h67.input_problems(gold_file([mark]), [dict(mark, offset=60.0004)], MANIFEST), [])
+        cases = [
+            (gold_file([mark]), [], dict(MANIFEST, n_segments=4)),
+            (dict(gold_file(), manifest=None), [], MANIFEST),
+            (dict(gold_file(), sample=SEGMENTS + ["d"]), [], MANIFEST),
+            (gold_file(), [dict(mark, segment="z")], MANIFEST),
+        ]
+        cases += [(gold_file([dict(mark, **bad)]), [], MANIFEST) for bad in (
+            {"offset": 61.0}, {"onset": -1.0}, {"onset": 3.0}, {"onset": None}, {"onset": True},
+            {"offset": float("nan")}, {"uncertain": "false"}, {"uncertain": None})]
+        for twin in (dict(rows[2], id="b"), dict(rows[2], row=1)):
+            man = {"n_segments": 3, "segments": rows[:2] + [twin]}
+            cases.append((dict(gold_file(), manifest=h67.manifest_id(man), sample=[s["id"] for s in man["segments"]],
+                               reviews=[review(s) for s in {s["id"] for s in man["segments"]}]), [], man))
+        for gold, props, man in cases:
+            with self.subTest(gold=gold, props=props, man=man):
+                result = h67.score(gold, props, man)
+                self.assertEqual((result["status"], len(result["problems"])), ("incomplete", 1))
+                self.assertFalse(result["gate"]["pass"])
 
 
 @unittest.skipUnless(HAS_DEPS, "H67 scoring needs numpy and scipy")
@@ -69,35 +129,36 @@ class ScoreTests(unittest.TestCase):
     def gold(self):
         marks = [{"segment": "a" if i < 10 else "b", "onset": 3.0 * i, "offset": 3.0 * i + 1,
                   "type": "SW_Neo", "snr": float(i)} for i in range(20)]
-        return {"reviews": [review("a", "overlap"), review("b"), review("c", "quiet")], "marks": marks}
+        return gold_file(marks, [review("a", "overlap"), review("b"), review("c", "quiet")])
 
     def test_complete_gold_can_pass_and_fail(self):
         gold = self.gold()
-        self.assertEqual(h67.score(gold, gold["marks"], SEGMENTS)["status"], "pass")
-        self.assertEqual(h67.score(gold, gold["marks"][:10], SEGMENTS)["status"], "fail")
+        self.assertEqual(h67.score(gold, gold["marks"], MANIFEST)["status"], "pass")
+        self.assertEqual(h67.score(gold, gold["marks"][:10], MANIFEST)["status"], "fail")
 
     def test_missing_snr_never_passes(self):
-        for snr in (None, float("nan")):
+        for snr in (None, float("nan"), False, "3"):
             gold = self.gold()
             gold["marks"][4]["snr"] = snr
-            result = h67.score(gold, gold["marks"], SEGMENTS)
+            result = h67.score(gold, gold["marks"], MANIFEST)
             self.assertEqual(result["status"], "incomplete")
             self.assertFalse(result["gate"]["pass"])
         del gold["marks"][4]["snr"]
-        self.assertEqual(h67.score(gold, gold["marks"], SEGMENTS)["status"], "incomplete")
+        self.assertEqual(h67.score(gold, gold["marks"], MANIFEST)["status"], "incomplete")
         gold["marks"][4]["uncertain"] = True  # excluded from the gate, so no SNR needed
         props = [m for m in gold["marks"] if not m.get("uncertain")]
-        self.assertEqual(h67.score(gold, props, SEGMENTS)["status"], "pass")
+        result = h67.score(gold, props, MANIFEST)
+        self.assertEqual((result["status"], result["n_uncertain"]), ("pass", 1))
 
     def test_too_few_events_for_snr_terciles_never_passes(self):
         gold = self.gold()
         gold["marks"] = gold["marks"][6:14]
-        self.assertEqual(h67.score(gold, gold["marks"], SEGMENTS)["status"], "incomplete")
+        self.assertEqual(h67.score(gold, gold["marks"], MANIFEST)["status"], "incomplete")
 
     def test_low_snr_recall_is_reported(self):
         gold = self.gold()
-        self.assertFalse(h67.score(gold, gold["marks"][3:], SEGMENTS)["low_snr_recall_ok"])
-        self.assertTrue(h67.score(gold, gold["marks"], SEGMENTS)["low_snr_recall_ok"])
+        self.assertFalse(h67.score(gold, gold["marks"][3:], MANIFEST)["low_snr_recall_ok"])
+        self.assertTrue(h67.score(gold, gold["marks"], MANIFEST)["low_snr_recall_ok"])
 
 
 @unittest.skipUnless(HAS_DEPS, "H67 spectrograms need numpy and scipy")
@@ -205,7 +266,7 @@ out([e,px]);""", durations=durations)
     def test_export_records_zero_mark_reviews_and_scorer_reads_it(self):
         reviews = {s: {"stratum": "quiet", "annotator": "x"} for s in ("a", "b")}
         marks = [{"segment": "a", "onset": 1, "offset": 2, "type": "unknown", "uncertain": False, "annotator": "x"}]
-        got = viewer("const d=exportData(D.sample,D.reviews,D.marks,'x');out([d,exportCsv(d)])",
+        got = viewer("const d=exportData('id',D.sample,D.reviews,D.marks,'x');out([d,exportCsv(d)])",
                      sample=SEGMENTS, reviews=reviews, marks=marks)
         self.assertEqual([r["segment"] for r in got[0]["reviews"]], ["a", "b"])
         self.assertEqual(got[0]["marks"][0]["stratum"], "quiet")
@@ -213,24 +274,65 @@ out([e,px]);""", durations=durations)
         self.assertIn("review,b,,,,,quiet,x", got[1])
 
     def test_adjudication_reports_coverage(self):
-        def export(reviewed, onsets=(), stratum="mid"):
-            return {"format": "h67-export-2", "annotator": "x", "sample": SEGMENTS,
+        def export(reviewed, onsets=(), stratum="mid", by="y"):
+            return {"format": "h67-export-2", "manifest": "id", "annotator": by, "sample": SEGMENTS,
                     "reviews": [review(s, stratum) for s in reviewed],
                     "marks": [{"segment": s, "onset": t, "offset": t + 1, "type": "unknown"} for s, t in onsets]}
 
         def compare(a, b):
             return viewer("out(compareExports(D.a,D.b))", a=a, b=b)
 
-        full = export(SEGMENTS, [("a", 1.0)])
-        self.assertEqual(compare(full, full), ["3 of 3 segments reviewed by both", "no disagreements"])
+        full = export(SEGMENTS, [("a", 1.0)], by="x")
+        self.assertIn("same annotator", compare(full, full)[0])
+        self.assertIn("different samples", compare(full, dict(full, annotator="y", manifest="other"))[0])
+        self.assertEqual(compare(full, dict(full, annotator="y")), ["3 of 3 segments reviewed by both", "no disagreements"])
         partial = compare(full, export(["b"]))
         self.assertEqual(partial[0], "1 of 3 segments reviewed by both")
         self.assertIn("not compared a: B has not reviewed it", partial)
         self.assertFalse([line for line in partial if line.startswith(("A only", "no disag"))])
         self.assertTrue(any(line.startswith("A only") for line in compare(full, export(SEGMENTS))))
-        self.assertIn("stratum a A mid B quiet", compare(export(["a"]), export(["a"], stratum="quiet")))
+        self.assertIn("stratum a A mid B quiet", compare(export(["a"], by="x"), export(["a"], stratum="quiet")))
         self.assertIn("mark-only export", compare([], full)[0])
         self.assertEqual(len(compare([], full)), 1)
+
+    def test_new_sample_or_annotator_starts_a_clean_session(self):
+        other = dict(MANIFEST, segments=[dict(s, row=s["row"] + 5) for s in MANIFEST["segments"]])
+        got = page("""
+const work=()=>{draw(100,200);add.onclick();stratum.value='mid';review.onclick();};
+const state=()=>[by,marks.length,Object.keys(reviews).length,result().manifest];
+work();const all=[state()];
+yes=false;who.value='y';who.onchange();await setMan(D.other);all.push(state());
+yes=true;who.value='y';who.onchange();await wait();all.push(state());
+work();await setMan(D.other);await wait();all.push(state());out([all,said.length]);""", other=other)
+        first, second = h67.manifest_id(MANIFEST), h67.manifest_id(other)
+        self.assertEqual(got, [[["x", 1, 1, first], ["x", 1, 1, first], ["y", 0, 0, first], ["y", 0, 0, second]], 4])
+
+    def test_marking_is_off_unless_spectrogram_and_audio_fit(self):
+        js = "draw(100,200);stratum.value='mid';review.onclick();out([!!pending,!!reviews.a,specmsg.textContent])"
+        self.assertEqual(page(js.replace("review.on", "add.onclick();review.on")), [False, True, ""])
+        old = {"w": 1, "h": 1, "px": [0]}
+        short = {"w": 1, "h": 1, "px": [0], "duration": 11.6, "t_start": 0.016, "t_end": 11.58}
+        no_px = {k: v for k, v in dict(short, duration=60).items() if k != "px"}
+        for files in ({"a.json": old}, {"a.json": short}, {"a.json": no_px}, {"a.json": None}, {"a": 11.6}):
+            with self.subTest(files=files):
+                pending, reviewed, message = page(js, files=files)
+                self.assertFalse(pending or reviewed)
+                self.assertIn("Marking is off", message)
+        missing = dict(MANIFEST, segments=[dict(MANIFEST["segments"][0], wav="none")])
+        self.assertEqual(page(js, manifest=missing), [False, False, "Could not load the audio. Marking is off."])
+
+    def test_open_mark_blocks_export_and_segment_change(self):
+        got = page("""
+draw(100,200);expj.onclick();expc.onclick();await go(1);const a=[saves,cur().id,!!pending];
+add.onclick();expj.onclick();await go(1);out([a,saves,cur().id,marks.length]);""")
+        self.assertEqual(got[0][1:], ["a", True])
+        self.assertEqual(got[1] - got[0][0], 2)  # the export and the audio of segment b
+        self.assertEqual(got[2:], ["b", 1])
+
+    def test_play_last_mark_uses_the_current_segment(self):
+        self.assertEqual(page("""
+draw(100,101);draw(100,200);add.onclick();await go(1);playmark.onclick();const none=au.played;
+draw(500,600);add.onclick();await go(0);playmark.onclick();out([none,au.played]);clearTimeout(playTimer);"""), [None, 6])
 
 
 if __name__ == "__main__":

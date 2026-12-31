@@ -4,7 +4,7 @@ button,select,input{margin:2px;padding:6px}.mark{border:1px solid #ccc;padding:4
 #blind,#specmsg{color:#a00;font-weight:bold}</style>
 <h2>H67 gold annotation</h2>
 <p id="blind">BLIND MODE: detector proposals are not loaded or shown.</p>
-<label>Annotator <input id="who" placeholder="name/id"></label>
+<label>Annotator <input id="who" autocomplete="off" placeholder="name/id"></label>
 <label>Manifest <input type="file" id="manfile" accept=".json"></label>
 <button id="loadman">Load manifest.json from server</button>
 <select id="seg"></select><span id="meta"></span><br>
@@ -28,11 +28,27 @@ button,select,input{margin:2px;padding:6px}.mark{border:1px solid #ccc;padding:4
 <script id="core">
 // No page access here: tests/test_h67_gold_gate_prep.py runs this block in node.
 const FORMAT='h67-export-2';
+// Identifies the sample; manifest_id() in h67_gold_gate_prep.py gives the same.
+async function manifestId(m){
+ const rows=JSON.stringify(m.segments.map(s=>[s.id,s.shard,s.row,s.sha])),
+  h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(rows));
+ return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');}
 // Axis from a spec file, or null if the file is from the earlier version.
 function readAxis(d){
  const ok=[d.duration,d.t_start,d.t_end].every(Number.isFinite)&&d.t_start>=0
-  &&d.t_end>d.t_start&&d.duration>=d.t_end&&d.px.length===d.w*d.h;
+  &&d.t_end>d.t_start&&d.duration>=d.t_end&&d.w>0&&d.h>0&&d.px?.length===d.w*d.h;
  return ok?{duration:d.duration,t_start:d.t_start,t_end:d.t_end}:null;}
+// Why a segment cannot be marked, or '' if its spectrogram (d) and audio fit it.
+// d and audioDuration are null if they did not load. 10 ms allows for rounding.
+function loadProblem(d,audioDuration,duration){
+ const far=t=>!(Math.abs(t-duration)<=0.01);
+ if(!d)return 'Could not load the spectrogram.';
+ if(!readAxis(d))return 'This spectrogram file is damaged or was made with an '
+  +'earlier version and has no time axis. Run "h67_gold_gate_prep.py sample" '
+  +'again and redo any marks made on the old files.';
+ if(far(d.duration))return 'The spectrogram is not as long as this segment.';
+ if(audioDuration===null)return 'Could not load the audio.';
+ return far(audioDuration)?'The audio is not as long as this segment.':'';}
 // The canvas spans 0..duration; at least 100 px/s keeps a pixel within 10 ms.
 function canvasWidth(axis){return Math.max(1400,Math.ceil(axis.duration*100));}
 function xToTime(x,width,axis){return x/width*axis.duration;}
@@ -42,9 +58,9 @@ function imageSpan(width,axis){
  return [timeToX(axis.t_start,width,axis),timeToX(axis.t_end,width,axis)];}
 // reviews: {segment: {stratum, annotator}}. A review with no marks means
 // "no whistles"; a segment without a review was not reviewed.
-function exportData(sample,reviews,marks,annotator){
+function exportData(manifest,sample,reviews,marks,annotator){
  const st=id=>reviews[id]?reviews[id].stratum:null;
- return {format:FORMAT,annotator,sample,
+ return {format:FORMAT,manifest,annotator,sample,
   reviews:sample.filter(id=>reviews[id]).map(id=>({segment:id,...reviews[id]})),
   marks:marks.map(m=>({...m,stratum:st(m.segment)}))};}
 function exportCsv(d){
@@ -57,7 +73,9 @@ function compareExports(A,B){
  if(old.length)return old.map(([n])=>n+' is a mark-only export from the earlier '
   +'tool. It does not show which segments were reviewed and its times may be '
   +'wrong. Not compared; redo it.');
- if(A.sample.join()!==B.sample.join())return ['A and B use different samples. Not compared.'];
+ if(!A.manifest||A.manifest!==B.manifest||A.sample.join()!==B.sample.join())
+  return ['A and B use different samples. Not compared.'];
+ if(A.annotator===B.annotator)return ['A and B are by the same annotator. Not compared.'];
  const out=[],by=d=>Object.fromEntries(d.reviews.map(r=>[r.segment,r])),
   ra=by(A),rb=by(B),both=new Set();
  for(const id of A.sample){
@@ -82,27 +100,52 @@ function compareExports(A,B){
 const TYPES=['NSW_1','NSW_2','NSW_3','SW_Dana','SW_Luna','SW_Nana','SW_Neo',
  'SW_Nikita','SW_Shy','SW_Yosefa','unknown'];
 type.innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
-let man=null,marks=[],reviews={},axis=null,drag=null,pending=null;
-function setMan(m){man=m;seg.innerHTML=m.segments.map((s,i)=>
+let man=null,manId='',by='',marks=[],reviews={},axis=null,drag=null,pending=null,
+ saved=true,playTimer=0;
+// Marks and reviews belong to one sample and one annotator.
+function newSession(){
+ if((marks.length||Object.keys(reviews).length||pending)&&!confirm('This clears all '
+  +'marks and reviews on this page. Export them first if you need them. Clear now?'))
+  return false;
+ marks=[];reviews={};pending=null;saved=true;return true;}
+who.onchange=()=>{const name=who.value.trim();
+ if(name===by)return;
+ if(by&&!newSession()){who.value=by;return;}
+ const other=!!by;by=name;if(other&&man)showSeg();};
+onbeforeunload=e=>{if(!saved||pending)e.preventDefault();};
+async function setMan(m){const id=await manifestId(m);
+ if(!newSession())return;
+ man=m;manId=id;seg.innerHTML=m.segments.map((s,i)=>
  `<option value="${i}">${s.id} ${s.duration}s</option>`).join('');showSeg();}
 loadman.onclick=async()=>setMan(await (await fetch('manifest.json')).json());
-manfile.onchange=async e=>setMan(JSON.parse(await e.target.files[0].text()));
-seg.onchange=showSeg;
-function cur(){return man.segments[+seg.value];}
-async function showSeg(){const s=cur();meta.textContent=
+manfile.onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ const m=JSON.parse(await f.text());manfile.value='';setMan(m);};
+let shown=0;  // index of the segment on screen
+seg.onchange=()=>{if(openMark())seg.value=shown;else showSeg();};
+function cur(){return man.segments[shown];}
+function openMark(){if(pending)alert('Add the open (yellow) mark first, or click '
+ +'the spectrogram once to drop it.');return !!pending;}
+async function showSeg(){shown=+seg.value;const s=cur();meta.textContent=
  ` ${s.id} year/hydrophone hidden in blind mode, ${s.duration}s`;
  axis=drag=pending=null;stratum.value=reviews[s.id]?.stratum||'';
- au.src=s.wav;render();await drawSpec(s);}
-// Until a spec with a valid axis is drawn, axis is null and marking is off.
-async function drawSpec(s){specmsg.textContent='Loading spectrogram…';
+ clearTimeout(playTimer);au.pause();wrap.scrollLeft=0;render();await drawSpec(s);}
+// The whole file is loaded first: python's http.server does not support seeking.
+async function loadAudio(s){au.removeAttribute('src');
+ try{const r=await fetch(s.wav,{cache:'no-store'});if(!r.ok)return null;
+  const b=await r.blob();if(s!==cur())return null;
+  URL.revokeObjectURL(au.blob);
+  return await new Promise(done=>{au.onloadedmetadata=()=>done(au.duration);
+   au.onerror=()=>done(null);au.src=au.blob=URL.createObjectURL(b);});
+ }catch(e){return null;}}
+// Until the spectrogram and audio both fit, axis is null and marking is off.
+async function drawSpec(s){specmsg.textContent='Loading spectrogram and audio…';
  const c=spec.getContext('2d');c.clearRect(0,0,spec.width,spec.height);
- let d=null,a=null;
+ let d=null;const audio=loadAudio(s);
  try{const r=await fetch(s.spec,{cache:'no-store'});if(r.ok)d=await r.json();}catch(e){}
+ const problem=loadProblem(d,await audio,s.duration);
  if(s!==cur())return;
- if(d)a=readAxis(d);
- if(!a){specmsg.textContent=d?'This spectrogram file was made with an earlier '
-   +'version and has no time axis. Run "h67_gold_gate_prep.py sample" again and '
-   +'redo any marks made on the old files.':'Could not load '+s.spec+'.';return;}
+ if(problem){specmsg.textContent=problem+' Marking is off.';return;}
+ const a=readAxis(d);
  const img=c.createImageData(d.w,d.h);
  for(let i=0;i<d.w*d.h;i++){const v=d.px[i];img.data.set([v,v*0.7,255-v,255],i*4);}
  const t=document.createElement('canvas');t.width=d.w;t.height=d.h;
@@ -124,22 +167,24 @@ function drawMarks(){if(!axis)return;const c=spec.getContext('2d'),s=cur(),
  marks.filter(m=>m.segment===s.id).forEach(m=>box(m.onset,m.offset,'#0f0'));
  if(pending)box(pending.onset,pending.offset,'#ff0');}
 add.onclick=()=>{if(!pending)return alert('drag a mark first');
+ if(!by)return alert('enter your annotator id first');
  marks.push({segment:cur().id,onset:+pending.onset.toFixed(3),
   offset:+pending.offset.toFixed(3),type:type.value,
-  uncertain:unc.checked,annotator:who.value});
+  uncertain:unc.checked,annotator:by});
  pending=null;changed(cur().id);};
 // Any change to a segment's marks withdraws its review.
-function changed(id){delete reviews[id];render();}
+function changed(id){delete reviews[id];saved=false;render();}
 function removeMark(i){changed(marks.splice(i,1)[0].segment);}
 stratum.onchange=()=>changed(cur().id);
-review.onclick=()=>{if(!axis)return alert('no valid spectrogram for this segment');
- if(pending)return alert('add the open mark first, or click the spectrogram once to drop it');
- if(!who.value.trim())return alert('enter your annotator id first');
+review.onclick=()=>{if(!axis)return alert('spectrogram and audio are not ready');
+ if(openMark())return;
+ if(!by)return alert('enter your annotator id first');
  if(!stratum.value)return alert('confirm the stratum first');
- reviews[cur().id]={stratum:stratum.value,annotator:who.value.trim()};render();};
-playmark.onclick=()=>{const m=marks[marks.length-1];if(!m)return;
- au.currentTime=m.onset;au.play();
- setTimeout(()=>au.pause(),(m.offset-m.onset)*1000);};
+ reviews[cur().id]={stratum:stratum.value,annotator:by};saved=false;render();};
+playmark.onclick=()=>{const m=marks.filter(m=>m.segment===cur().id).at(-1);
+ if(!m||!axis)return alert('no mark to play in this segment');
+ clearTimeout(playTimer);au.currentTime=m.onset;au.play();
+ playTimer=setTimeout(()=>au.pause(),(m.offset-m.onset)*1000);};
 function render(){marksEl=document.getElementById('marks');
  marksEl.innerHTML=marks.map((m,i)=>`<div class="mark">${i} ${m.segment}
  ${m.onset}-${m.offset}s ${m.type}${m.uncertain?' ?':''}
@@ -152,9 +197,10 @@ function render(){marksEl=document.getElementById('marks');
  drawMarks();}
 function dl(name,text){const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click();}
-const result=()=>exportData(man.segments.map(s=>s.id),reviews,marks,who.value.trim());
-expj.onclick=()=>dl(`gold-${who.value||'anon'}.json`,JSON.stringify(result(),null,1));
-expc.onclick=()=>dl(`gold-${who.value||'anon'}.csv`,exportCsv(result()));
-diff.onclick=async()=>{diffout.textContent=compareExports(
+const result=()=>exportData(manId,man.segments.map(s=>s.id),reviews,marks,by);
+expj.onclick=()=>{if(openMark())return;
+ dl(`gold-${by||'anon'}.json`,JSON.stringify(result(),null,1));saved=true;};
+expc.onclick=()=>{if(!openMark())dl(`gold-${by||'anon'}.csv`,exportCsv(result()));};
+diff.onclick=async()=>{diffout.textContent='';diffout.textContent=compareExports(
  JSON.parse(await fa.files[0].text()),JSON.parse(await fb.files[0].text())).join('\n');};
 </script>

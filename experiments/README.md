@@ -2519,6 +2519,10 @@ second. Never use the S21 test files to select a threshold for this run.
 
 ## H67 (T02): gold-gate preparation
 
+**Do not annotate or score this sample yet.** It overlaps H66 development
+recordings and is short of independent audio. See the
+[listening audit](h66-listening-audit.md#protect-the-independent-test).
+
 Plan: [h67-gold-gate-prep-plan.md](h67-gold-gate-prep-plan.md).
 Preparation only, no annotation/gate result. Frozen seed-67 sample
 from pretraining shards 00000/00001/00070/00141 (rev 54c553f649):
@@ -2530,9 +2534,12 @@ Blind annotation tool h67-annotate.html (spectrogram drag-mark,
 type/unknown/uncertain, JSON/CSV export, adjudication diff,
 proposals never loaded blind), instructions/effort in
 h67-annotator-instructions.md (~6-11 person-hours total).
-Gate scorer implements H60 exactly (recall/overlap/precision/
+The scorer computes H60's event metrics (recall/overlap/precision/
 type/onset MAE/SNR terciles), validated on synthetic gold
-(recall 0.95 recovered, gate pass; truncated proposals fail).
+(recall 0.95 recovered, pass; truncated proposals fail). A pass does
+not cover H60's other conditions: two hours in total, 30 minutes each of
+confirmed overlap-dense and quiet audio, the primary result on 2021+
+segments, and independence from development audio.
 Detector proposals (H66 top4_over, thr 0.5, contiguous-window
 merge) computed separately outside repo: 1,873 proposals,
 929/h, 76% SW_Yosefa, 589 in quiet-proxy stratum — far above
@@ -2551,7 +2558,8 @@ Correction (2026-12-31): the first tool cut 376 of 639 spectrograms
 short and stretched them over the full segment, and its export did not
 show which segments were reviewed. Both are fixed. Regenerate earlier
 spectrograms and redo any marks made on them. The scorer reports
-`incomplete`, never a pass, when review coverage or SNR is missing.
+`incomplete`, never a pass, when review coverage or SNR is missing, or
+when the gold, proposals and manifest do not fit together.
 Tests: `python3 -I tests/test_h67_gold_gate_prep.py` (NumPy, SciPy and
 node; parts without them are skipped).
 

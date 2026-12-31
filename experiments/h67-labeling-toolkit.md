@@ -35,7 +35,7 @@ sample ready to annotate.
 | `h67-annotate.html` | this repo (release zip has the first version, do not use) | Blind annotation tool: spectrogram drag-mark onset/offset, type/unknown/uncertain, per-segment review record, JSON/CSV export, adjudication diff |
 | `h67-annotator-instructions.md` | this repo (release zip has the first version) | Annotator instructions and effort estimate (~6-11 person-hours total) |
 | `dolphin-calibration.html` | fork release asset | 4 labeled practice + 20 blind known clips; measure your whistle/not-whistle agreement before annotating |
-| Gate scorer | `h67_gold_gate_prep.py score` | Implements H60 gate exactly; reports `incomplete`, never a pass, without full review coverage and SNR; validated on synthetic gold |
+| Gate scorer | `h67_gold_gate_prep.py score` | Computes H60's event metrics; reports `incomplete`, never a pass, without full review coverage and SNR or when the files do not fit together; validated on synthetic gold. [What a pass does not cover](#what-a-pass-does-not-cover) |
 
 Fine-tuned weights are partial: they cover layers 8-11 plus head and
 must be combined with the base backbone (see H66 script). Safe-load
@@ -79,7 +79,19 @@ python3 -I experiments/h67_gold_gate_prep.py synthetic
 python3 -I experiments/h67_gold_gate_prep.py score gold.json proposals.json manifest.json
 ```
 
+## What a pass does not cover
+
+The scorer checks H60's event metrics only, and lists the rest under
+`not_checked` in its output. Before a pass can support corpus labeling, show
+separately that the sample has two hours in total, 30 minutes each of
+confirmed overlap-dense and quiet audio, a primary result on 2021+ segments
+only, and no audio used in development.
+
 ## How to contribute
+
+**Do not start annotating or scoring this sample yet** (steps 2 to 4). It
+overlaps H66 development recordings and is short of independent audio. See
+the [listening audit](h66-listening-audit.md#protect-the-independent-test).
 
 1. **Calibrate first.** Open `dolphin-calibration.html`, do the
    practice examples, then the 20 blind clips. Binary

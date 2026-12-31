@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """H67 gold-gate preparation: frozen stratified sample, segment export,
-detector proposals (separate), H60 gate scorer, synthetic validation.
+detector proposals (separate), scorer for H60's event metrics, synthetic
+validation.
 Phases: sample | proposals | score GOLD_JSON PROPOSALS_JSON MANIFEST_JSON |
         synthetic
 Env: H67_SHARDS (comma parquet paths) H67_DIR (output, outside repo)
@@ -18,6 +19,10 @@ TYPES = ['NSW_1','NSW_2','NSW_3','SW_Dana','SW_Luna','SW_Nana','SW_Neo',
 GATE = dict(recall=0.90, recall_overlap=0.80, precision=0.90,
             type_acc=0.85, onset_mae_s=0.050, low_snr_recall=0.70)
 STRATA = ('mid', 'overlap', 'quiet')
+NOT_CHECKED = ['two hours of audio in total',
+    '30 minutes each of confirmed overlap-dense and quiet audio',
+    'primary result on 2021+ segments only',
+    'independence from development audio']
 SR, NFFT, HOP, ROWS = 48000, 2048, 512, 160
 
 def to_48k(x, sr):
@@ -178,6 +183,40 @@ def proposals():
     print('proposals', len(props), 'per hour',
           round(len(props) / (man['total_s']/3600), 1))
 
+def manifest_id(man):
+    """Identifies the sample; manifestId() in h67-annotate.html gives the same."""
+    rows = [[s.get(k) for k in ('id', 'shard', 'row', 'sha')]
+            for s in man['segments']]
+    return hashlib.sha256(json.dumps(rows, separators=(',', ':'),
+                                     ensure_ascii=False).encode()).hexdigest()
+
+def is_number(v):
+    return (isinstance(v, (int, float)) and not isinstance(v, bool)
+            and math.isfinite(v))
+
+def input_problems(gold, props, man):
+    """Reasons why the three files cannot be scored together (empty if none)."""
+    ids = [s['id'] for s in man['segments']]
+    out = coverage_problems(gold, ids)
+    if out: return out
+    rows = {(s.get('shard'), s.get('row')) for s in man['segments']}
+    if not len(ids) == len(set(ids)) == len(rows) == man.get('n_segments'):
+        out.append('manifest has repeated segments or not the declared number')
+    if gold.get('manifest') != manifest_id(man) or gold.get('sample') != ids:
+        out.append('gold was made with a different manifest')
+    # proposals() ends its last window inside the audio, and the viewer clips
+    # to it, so 10 ms only has to cover rounding
+    end = {s['id']: s['duration'] + 0.01 for s in man['segments']}
+    for name, events in (('gold', gold['marks']), ('proposal', props)):
+        bad = sum(not (e.get('segment') in end and is_number(e.get('onset'))
+                       and is_number(e.get('offset')) and
+                       0 <= e['onset'] < e['offset'] <= end[e['segment']])
+                  for e in events)
+        if bad: out.append(f'{bad} {name} events outside the sample or their segment')
+    bad = sum(not isinstance(m.get('uncertain', False), bool) for m in gold['marks'])
+    if bad: out.append(f'{bad} gold events with an uncertain value not true or false')
+    return out
+
 def coverage_problems(gold, segments):
     """Reasons why gold is not a complete review of the sample (empty if it is).
     gold: h67-annotate.html export with 'reviews' and 'marks'. A mark-only list
@@ -200,20 +239,18 @@ def coverage_problems(gold, segments):
         {m['segment'] for m in gold['marks']}) - set(segments))
     return out
 
-def has_snr(g):
-    s = g.get('snr')
-    return isinstance(s, (int, float)) and math.isfinite(s)
-
-def score(gold, props, segments=None):
-    """H60 gate exactly. gold: adjudicated export (see coverage_problems);
+def score(gold, props, man):
+    """Event metrics of H60. A pass does not cover NOT_CHECKED.
+    gold: adjudicated export (see coverage_problems);
     marks and props: dicts segment,onset,offset,type[,snr,uncertain].
-    segments: every segment id in the sample. The stratum is the one confirmed
-    in the segment's review. Uncertain gold excluded, counted.
+    man: the sample manifest. The stratum is the one confirmed in the segment's
+    review. Uncertain gold excluded, counted.
     status is pass, fail or incomplete; incomplete never passes."""
-    problems = coverage_problems(gold, segments)
+    problems = input_problems(gold, props, man)
     if problems:  # marks alone cannot tell a miss from an unreviewed segment
         return dict(status='incomplete', problems=problems,
-                    gate={'pass': False})
+                    gate={'pass': False}, not_checked=NOT_CHECKED)
+    n_marks = len(gold['marks'])
     strata = {r['segment']: r['stratum'] for r in gold['reviews']}
     gold = [dict(g, stratum=strata[g['segment']]) for g in gold['marks']
             if not g.get('uncertain')]
@@ -236,7 +273,7 @@ def score(gold, props, segments=None):
     for d, gi, pi in sorted(pairs):
         if gi in mg and pi in mp and gi not in match and \
            pi not in match.values(): match[gi] = pi
-    r = dict(n_gold=len(gold), n_props=len(props), n_matched=len(mg),
+    r = dict(n_gold=len(gold), n_uncertain=n_marks-len(gold), n_props=len(props), n_matched=len(mg),
         recall=rec(range(len(gold))), recall_overlap=rec(ov),
         precision=(len(mp)/len(props) if props else None),
         type_acc=(float(np.mean([props[match[i]]['type'] == gold[i]['type']
@@ -244,9 +281,9 @@ def score(gold, props, segments=None):
         onset_mae_s=(float(np.mean([abs(gold[i]['onset'] -
                      props[match[i]]['onset']) for i in match]))
                      if match else None))
-    n_missing = sum(not has_snr(g) for g in gold)
+    n_missing = sum(not is_number(g.get('snr')) for g in gold)
     if n_missing:
-        problems.append(f'{n_missing} of {len(gold)} gold events have no SNR')
+        problems.append(f'{n_missing} of {len(gold)} gold events have no numeric SNR')
     elif len(gold) < 9:
         problems.append('fewer than 9 gold events: no SNR terciles')
     else:
@@ -272,6 +309,7 @@ def score(gold, props, segments=None):
     r['status'] = ('incomplete' if problems else
                    'pass' if r['gate']['pass'] else 'fail')
     r['problems'] = problems
+    r['not_checked'] = NOT_CHECKED
     return r
 
 def synthetic():
@@ -290,14 +328,17 @@ def synthetic():
     # s-quiet is reviewed and has no whistles
     reviews = [dict(segment=s, stratum=s[2:], annotator='synthetic')
                for s in segments]
-    gold = dict(reviews=reviews, marks=marks)
-    r = score(gold, props, segments)
+    man = dict(n_segments=3, segments=[dict(id=s, shard='synthetic', row=i,
+               duration=1100.0) for i, s in enumerate(segments)])
+    gold = dict(manifest=manifest_id(man), sample=segments, reviews=reviews,
+                marks=marks)
+    r = score(gold, props, man)
     print(json.dumps(r, indent=1, default=float))
     assert abs(r['recall'] - 0.95) < 1e-9 and r['status'] == 'pass'
-    assert score(gold, props[:50], segments)['status'] == 'fail'
-    for bad in (marks, dict(reviews=reviews[:2], marks=marks), dict(
-            reviews=reviews, marks=[dict(m, snr=None) for m in marks])):
-        b = score(bad, props, segments)
+    assert score(gold, props[:50], man)['status'] == 'fail'
+    for bad in (marks, dict(gold, reviews=reviews[:2]), dict(
+            gold, marks=[dict(m, snr=None) for m in marks])):
+        b = score(bad, props, man)
         assert b['status'] == 'incomplete' and not b['gate']['pass']
     print('synthetic PASS')
 
@@ -310,6 +351,6 @@ if __name__ == '__main__':
         if len(sys.argv) != 5:
             sys.exit('usage: score GOLD_JSON PROPOSALS_JSON MANIFEST_JSON')
         gold, props, man = (json.load(open(p)) for p in sys.argv[2:5])
-        r = score(gold, props, [m['id'] for m in man['segments']])
+        r = score(gold, props, man)
         print(json.dumps(r, indent=1, default=float))
         if r['status'] == 'incomplete': sys.exit(2)
