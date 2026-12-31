@@ -120,7 +120,9 @@ def check_manifest(path, alerts, digest=MANIFEST_SHA256):
     if len({(r["shard"], r["row"]) for r in all_rows}) != len(all_rows):
         raise ValueError("Duplicate segment in sample or reserve")
     reused = [r for r in sample if development(r)]
-    heard = {a["row"] for a in alerts}
+    heard = {a["row"]: a["year"] for a in alerts}
+    if any(heard.get(r["row"], r["year"]) != r["year"] for r in all_rows if development(r)):
+        raise ValueError("Alert index and H67 manifest disagree on a year")
     late = [r for r in sample if r["year"] >= 2021]
     remaining = [r for r in late if not development(r)]
     reserve = [r for r in manifest["reserve"] if r["year"] >= 2021 and not development(r)]

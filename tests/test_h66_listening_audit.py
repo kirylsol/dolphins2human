@@ -81,9 +81,17 @@ class ListeningAuditTests(unittest.TestCase):
             path = Path(folder) / "manifest.json"
             path.write_text(json.dumps(manifest))
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
-            lines = printed(audit.check_manifest, path, [{"row": 2}], digest)
-            with self.assertRaises(ValueError):
-                audit.check_manifest(path, [{"row": 2}])
+            lines = printed(audit.check_manifest, path, [{"row": 2, "year": 2019}], digest)
+            with self.assertRaisesRegex(ValueError, "original H67"):
+                audit.check_manifest(path, [{"row": 2, "year": 2019}])
+            for wrong in ({"row": 2, "year": 2021}, {"row": 3, "year": 2023}):
+                with self.assertRaisesRegex(ValueError, "disagree on a year"):
+                    audit.check_manifest(path, [wrong], digest)
+            manifest["reserve"].append(manifest["segments"][0])
+            path.write_text(json.dumps(manifest))
+            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            with self.assertRaisesRegex(ValueError, "Duplicate segment"):
+                audit.check_manifest(path, [{"row": 2, "year": 2019}], digest)
         self.assertEqual(lines, [
             "Original  5 rows  310.0 s",
             "Development  2 rows  30.0 s",

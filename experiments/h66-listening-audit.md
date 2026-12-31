@@ -104,8 +104,8 @@ From 2021 onward it is shorter than two hours even before the row
 exclusion. Annotating and scoring it as it stands cannot pass H60. Here,
 independent means unused in supervised training, tuning or development.
 The backbone was
-[pretrained on this corpus](README.md#h65-t02-wav2vec2-detector-labeling-pilot),
-so it may already have heard any S01 segment.
+[pretrained on the same Pretraining train shards](https://huggingface.co/dolphinteam/OpenWhistle-Wav2Vec2.0/blob/737962cf00605ddfa4618df9dcde8e4f1f5586e2/README.md#training-and-evaluation-data),
+so it may already have heard the sampled segments.
 
 ## Proposed order of work
 
@@ -165,13 +165,15 @@ Run from the repository root. Python's standard library suffices. The
 first command recounts the four original sets of decisions. It joins them
 to the [alert index](h66-listening-alerts.csv), which gives each alert's
 rank, zero-based row in Pretraining shard 00000, year and sample bounds.
-The script checks that hashing those bounds reproduces the ranking below,
-then recomputes the 728 seconds, 75 segments, year counts and the range
+The script checks that hashing those bounds puts the 100 rows in the order
+below. That does not cover the years or the 22 alerts left out. It then
+recomputes the 728 seconds, 75 segments, year counts and the range
 with one segment left out. The index was added on 2026-12-31 after review,
 from the table saved with the original audit. The optional
 second check uses only the published manifest from @Marina-Miranovich's
 [H67 toolkit v1](https://github.com/Marina-Miranovich/dolphins2human/releases/tag/labeling-toolkit-v1).
-It verifies the file checksum before reading it. No toolkit code runs.
+It verifies the file checksum before reading it and compares the years of
+shared segments with the alert index. No toolkit code runs.
 
 ```sh
 python3 -I experiments/h66_listening_audit.py
