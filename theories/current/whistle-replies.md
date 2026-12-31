@@ -3078,3 +3078,20 @@ with independently adjudicated references.
 [Script](../../experiments/h66_finetune_background.py) ·
 [Regression tests](../../tests/test_h66_finetune_background.py) ·
 [Reproduction commands](../../experiments/README.md#h66-t02-fine-tune-wav2vec2-with-background-class)
+
+## Gold-gate preparation (H67, 2026-12-27)
+
+H60 gate is now executable: frozen 2.02 h stratified sample
+(639 segments, >=32 min overlap-proxy and quiet-proxy, seed 67),
+blind two-annotator tool with adjudication diff, separate H66
+detector proposals, and a scorer implementing H60 targets exactly,
+validated on synthetic gold. No annotation yet, so no gate verdict
+and no pseudo-label scoring. Next: two blind annotators
+(~6-11 person-hours), adjudicate, run gate; type macro target
+0.85 remains the known risk from H66 (0.643-0.653).
+
+Labeling toolkit (weights, proposals, manifest, calibration,
+blind tool) is documented in experiments/h67-labeling-toolkit.md
+for contributor annotation/audit, with binary assets on a fork
+release. This changes no verdict: proposals remain provisional
+until the gold gate passes.

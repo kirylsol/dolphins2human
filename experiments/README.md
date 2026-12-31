@@ -2507,3 +2507,39 @@ reference indices, assignment pairs, predictions, recording-day totals
 and leave-day-out estimates. Indices are zero-based in sorted time
 order. Each pair of results lists H66 first and the rotated control
 second. Never use the S21 test files to select a threshold for this run.
+
+## H67 (T02): gold-gate preparation
+
+Plan: [h67-gold-gate-prep-plan.md](h67-gold-gate-prep-plan.md).
+Preparation only, no annotation/gate result. Frozen seed-67 sample
+from pretraining shards 00000/00001/00070/00141 (rev 54c553f649):
+639 segments, 7,255.6 s (2.02 h); overlap-proxy 1,924.8 s,
+quiet-proxy 1,967.6 s, mid 3,363.2 s (proxy = RMS+spectral flux
+quartile, annotator confirms true overlap/quiet; reserve list in
+manifest). Years 2019-2024, leakage-risk 2019-2020 capped 600 s.
+Blind annotation tool h67-annotate.html (spectrogram drag-mark,
+type/unknown/uncertain, JSON/CSV export, adjudication diff,
+proposals never loaded blind), instructions/effort in
+h67-annotator-instructions.md (~6-11 person-hours total).
+Gate scorer implements H60 exactly (recall/overlap/precision/
+type/onset MAE/SNR terciles), validated on synthetic gold
+(recall 0.95 recovered, gate pass; truncated proposals fail).
+Detector proposals (H66 top4_over, thr 0.5, contiguous-window
+merge) computed separately outside repo: 1,873 proposals,
+929/h, 76% SW_Yosefa, 589 in quiet-proxy stratum — far above
+H66 slice 147/h (1 s gap merge) and a warning that continuous
+precision is likely poor; gate will measure it, proposals are
+not labels. Audio/manifest/proposals outside repo.
+
+```sh
+H67_SHARDS=... H67_DIR=... python3 -I experiments/h67_gold_gate_prep.py sample
+python3 -I experiments/h67_gold_gate_prep.py synthetic
+H67_DIR=... H67_MODEL=... H67_WEIGHTS=... python3 -I experiments/h67_gold_gate_prep.py proposals
+python3 -I experiments/h67_gold_gate_prep.py score gold.json proposals.json
+```
+
+Toolkit publication: [h67-labeling-toolkit.md](h67-labeling-toolkit.md)
+documents fine-tuned weights, proposals, manifest, calibration and
+annotation tools for contributors. Binary assets go to a fork
+release (models/datasets stay outside repo); proposals are
+provisional, not labels, continuous precision unknown.
