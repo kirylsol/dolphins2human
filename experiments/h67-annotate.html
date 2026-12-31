@@ -1,7 +1,7 @@
 <!doctype html><meta charset="utf-8"><title>H67 gold annotation (blind)</title>
-<style>body{font-family:system-ui;margin:16px}canvas{width:100%;height:320px;background:#111;cursor:crosshair}
+<style>body{font-family:system-ui;margin:16px}#wrap{overflow-x:auto}canvas{height:320px;background:#111;cursor:crosshair}
 button,select,input{margin:2px;padding:6px}.mark{border:1px solid #ccc;padding:4px;margin:2px}
-#blind{color:#a00;font-weight:bold}</style>
+#blind,#specmsg{color:#a00;font-weight:bold}</style>
 <h2>H67 gold annotation</h2>
 <p id="blind">BLIND MODE: detector proposals are not loaded or shown.</p>
 <label>Annotator <input id="who" placeholder="name/id"></label>
@@ -9,24 +9,80 @@ button,select,input{margin:2px;padding:6px}.mark{border:1px solid #ccc;padding:4
 <button id="loadman">Load manifest.json from server</button>
 <select id="seg"></select><span id="meta"></span><br>
 <audio id="au" controls style="width:100%"></audio>
-<canvas id="spec" width="1400" height="320"></canvas>
+<p id="specmsg"></p>
+<div id="wrap"><canvas id="spec" width="1400" height="320"></canvas></div>
 <p>Drag on spectrogram to mark onset→offset. Then choose type:
 <select id="type"></select>
 <label><input type="checkbox" id="unc"> uncertain</label>
-<label>stratum <select id="stratum"><option>mid</option><option>overlap</option>
-<option>quiet</option></select></label>
 <button id="add">Add mark</button>
 <button id="playmark">Play last mark</button></p>
+<p>When every whistle in this segment is marked, or there are none:
+<label>stratum <select id="stratum"><option value="">confirm…</option>
+<option>mid</option><option>overlap</option><option>quiet</option></select></label>
+<button id="review">Segment reviewed</button> <b id="revmsg"></b></p>
 <div id="marks"></div>
 <button id="expj">Export JSON</button><button id="expc">Export CSV</button>
 <h3>Adjudication diff (after both blind exports)</h3>
 <label>A <input type="file" id="fa"></label><label>B <input type="file" id="fb"></label>
 <button id="diff">Compare</button><pre id="diffout"></pre>
+<script id="core">
+// No page access here: tests/test_h67_gold_gate_prep.py runs this block in node.
+const FORMAT='h67-export-2';
+// Axis from a spec file, or null if the file is from the earlier version.
+function readAxis(d){
+ const ok=[d.duration,d.t_start,d.t_end].every(Number.isFinite)&&d.t_start>=0
+  &&d.t_end>d.t_start&&d.duration>=d.t_end&&d.px.length===d.w*d.h;
+ return ok?{duration:d.duration,t_start:d.t_start,t_end:d.t_end}:null;}
+// The canvas spans 0..duration; at least 100 px/s keeps a pixel within 10 ms.
+function canvasWidth(axis){return Math.max(1400,Math.ceil(axis.duration*100));}
+function xToTime(x,width,axis){return x/width*axis.duration;}
+function timeToX(t,width,axis){return t/axis.duration*width;}
+// The image starts and ends at its own first and last column edges.
+function imageSpan(width,axis){
+ return [timeToX(axis.t_start,width,axis),timeToX(axis.t_end,width,axis)];}
+// reviews: {segment: {stratum, annotator}}. A review with no marks means
+// "no whistles"; a segment without a review was not reviewed.
+function exportData(sample,reviews,marks,annotator){
+ const st=id=>reviews[id]?reviews[id].stratum:null;
+ return {format:FORMAT,annotator,sample,
+  reviews:sample.filter(id=>reviews[id]).map(id=>({segment:id,...reviews[id]})),
+  marks:marks.map(m=>({...m,stratum:st(m.segment)}))};}
+function exportCsv(d){
+ return 'record,segment,onset,offset,type,uncertain,stratum,annotator\n'+
+  d.reviews.map(r=>['review',r.segment,'','','','',r.stratum,r.annotator])
+  .concat(d.marks.map(m=>['mark',m.segment,m.onset,m.offset,m.type,m.uncertain,
+   m.stratum??'',m.annotator])).map(r=>r.join(',')).join('\n');}
+function compareExports(A,B){
+ const old=[['A',A],['B',B]].filter(([,d])=>d.format!==FORMAT);
+ if(old.length)return old.map(([n])=>n+' is a mark-only export from the earlier '
+  +'tool. It does not show which segments were reviewed and its times may be '
+  +'wrong. Not compared; redo it.');
+ if(A.sample.join()!==B.sample.join())return ['A and B use different samples. Not compared.'];
+ const out=[],by=d=>Object.fromEntries(d.reviews.map(r=>[r.segment,r])),
+  ra=by(A),rb=by(B),both=new Set();
+ for(const id of A.sample){
+  if(ra[id]&&rb[id]){both.add(id);if(ra[id].stratum!==rb[id].stratum)
+   out.push(`stratum ${id} A ${ra[id].stratum} B ${rb[id].stratum}`);}
+  else out.push(`not compared ${id}: `+(ra[id]?'B has not reviewed it':
+   rb[id]?'A has not reviewed it':'neither has reviewed it'));}
+ const am=A.marks.filter(m=>both.has(m.segment)),
+  bm=B.marks.filter(m=>both.has(m.segment)),used=new Set();
+ for(const a of am){let best=-1,bd=9;
+  bm.forEach((b,i)=>{const d=Math.abs(a.onset-b.onset);
+   if(a.segment===b.segment&&d<bd){bd=d;best=i;}});
+  if(best<0||bd>0.25)out.push('A only '+JSON.stringify(a));
+  else{used.add(best);const b=bm[best];
+   if(a.type!==b.type||Math.abs(a.offset-b.offset)>0.25)
+    out.push(`disagree A ${JSON.stringify(a)} B ${JSON.stringify(b)}`);}}
+ bm.forEach((b,i)=>{if(!used.has(i))out.push('B only '+JSON.stringify(b));});
+ return [`${both.size} of ${A.sample.length} segments reviewed by both`]
+  .concat(out.length?out:['no disagreements']);}
+</script>
 <script>
 const TYPES=['NSW_1','NSW_2','NSW_3','SW_Dana','SW_Luna','SW_Nana','SW_Neo',
  'SW_Nikita','SW_Shy','SW_Yosefa','unknown'];
 type.innerHTML=TYPES.map(t=>`<option>${t}</option>`).join('');
-let man=null,marks=[],drag=null,pending=null;
+let man=null,marks=[],reviews={},axis=null,drag=null,pending=null;
 function setMan(m){man=m;seg.innerHTML=m.segments.map((s,i)=>
  `<option value="${i}">${s.id} ${s.duration}s</option>`).join('');showSeg();}
 loadman.onclick=async()=>setMan(await (await fetch('manifest.json')).json());
@@ -35,56 +91,70 @@ seg.onchange=showSeg;
 function cur(){return man.segments[+seg.value];}
 async function showSeg(){const s=cur();meta.textContent=
  ` ${s.id} year/hydrophone hidden in blind mode, ${s.duration}s`;
- au.src=s.wav;drawSpec(s);}
-async function drawSpec(s){const c=spec.getContext('2d');c.fillStyle='#111';
- c.fillRect(0,0,spec.width,spec.height);
- try{const r=await fetch(s.spec.replace('.spec.npz','.spec.json'));
-  if(r.ok){const d=await r.json(),img=c.createImageData(d.w,d.h);
-   for(let i=0;i<d.w*d.h;i++){const v=d.px[i];img.data.set([v,v*0.7,255-v,255],i*4);}
-   const t=document.createElement('canvas');t.width=d.w;t.height=d.h;
-   t.getContext('2d').putImageData(img,0,0);
-   c.drawImage(t,0,0,spec.width,spec.height);}}catch(e){}
- drawMarks();}
+ axis=drag=pending=null;stratum.value=reviews[s.id]?.stratum||'';
+ au.src=s.wav;render();await drawSpec(s);}
+// Until a spec with a valid axis is drawn, axis is null and marking is off.
+async function drawSpec(s){specmsg.textContent='Loading spectrogram…';
+ const c=spec.getContext('2d');c.clearRect(0,0,spec.width,spec.height);
+ let d=null,a=null;
+ try{const r=await fetch(s.spec,{cache:'no-store'});if(r.ok)d=await r.json();}catch(e){}
+ if(s!==cur())return;
+ if(d)a=readAxis(d);
+ if(!a){specmsg.textContent=d?'This spectrogram file was made with an earlier '
+   +'version and has no time axis. Run "h67_gold_gate_prep.py sample" again and '
+   +'redo any marks made on the old files.':'Could not load '+s.spec+'.';return;}
+ const img=c.createImageData(d.w,d.h);
+ for(let i=0;i<d.w*d.h;i++){const v=d.px[i];img.data.set([v,v*0.7,255-v,255],i*4);}
+ const t=document.createElement('canvas');t.width=d.w;t.height=d.h;
+ t.getContext('2d').putImageData(img,0,0);
+ spec.width=canvasWidth(a);spec.style.width=spec.width+'px';
+ spec.image=t;axis=a;specmsg.textContent='';drawMarks();}
 function x2t(x){const r=spec.getBoundingClientRect();
- return (x-r.left)/r.width*cur().duration;}
-spec.onmousedown=e=>drag=x2t(e.clientX);
-spec.onmouseup=e=>{const t=x2t(e.clientX);
- pending={onset:Math.min(drag,t),offset:Math.max(drag,t)};drawMarks();};
-function drawMarks(){const c=spec.getContext('2d'),s=cur();
- c.strokeStyle='#ff0';c.lineWidth=2;
- const box=(a,b,col)=>{c.strokeStyle=col;c.strokeRect(
-   a/s.duration*spec.width,0,(b-a)/s.duration*spec.width,spec.height);};
+ return xToTime(x-r.left,r.width,axis);}
+spec.onmousedown=e=>{if(axis)drag=x2t(e.clientX);};
+spec.onmouseup=e=>{if(!axis||drag===null)return;const t=x2t(e.clientX);
+ pending=Math.abs(t-drag)<0.01?null:  // a plain click drops the open mark
+  {onset:Math.min(drag,t),offset:Math.max(drag,t)};drag=null;drawMarks();};
+function drawMarks(){if(!axis)return;const c=spec.getContext('2d'),s=cur(),
+  [x0,x1]=imageSpan(spec.width,axis);
+ c.fillStyle='#111';c.fillRect(0,0,spec.width,spec.height);
+ c.drawImage(spec.image,x0,0,x1-x0,spec.height);c.lineWidth=2;
+ const box=(a,b,col)=>{const xa=timeToX(a,spec.width,axis);c.strokeStyle=col;
+  c.strokeRect(xa,0,timeToX(b,spec.width,axis)-xa,spec.height);};
  marks.filter(m=>m.segment===s.id).forEach(m=>box(m.onset,m.offset,'#0f0'));
  if(pending)box(pending.onset,pending.offset,'#ff0');}
 add.onclick=()=>{if(!pending)return alert('drag a mark first');
  marks.push({segment:cur().id,onset:+pending.onset.toFixed(3),
   offset:+pending.offset.toFixed(3),type:type.value,
-  uncertain:unc.checked,stratum:stratum.value,annotator:who.value});
- pending=null;render();};
+  uncertain:unc.checked,annotator:who.value});
+ pending=null;changed(cur().id);};
+// Any change to a segment's marks withdraws its review.
+function changed(id){delete reviews[id];render();}
+function removeMark(i){changed(marks.splice(i,1)[0].segment);}
+stratum.onchange=()=>changed(cur().id);
+review.onclick=()=>{if(!axis)return alert('no valid spectrogram for this segment');
+ if(pending)return alert('add the open mark first, or click the spectrogram once to drop it');
+ if(!who.value.trim())return alert('enter your annotator id first');
+ if(!stratum.value)return alert('confirm the stratum first');
+ reviews[cur().id]={stratum:stratum.value,annotator:who.value.trim()};render();};
 playmark.onclick=()=>{const m=marks[marks.length-1];if(!m)return;
  au.currentTime=m.onset;au.play();
  setTimeout(()=>au.pause(),(m.offset-m.onset)*1000);};
 function render(){marksEl=document.getElementById('marks');
  marksEl.innerHTML=marks.map((m,i)=>`<div class="mark">${i} ${m.segment}
- ${m.onset}-${m.offset}s ${m.type}${m.uncertain?' ?':''} ${m.stratum}
- <button onclick="marks.splice(${i},1);render();drawMarks()">delete</button></div>`).join('');
+ ${m.onset}-${m.offset}s ${m.type}${m.uncertain?' ?':''}
+ <button onclick="removeMark(${i})">delete</button></div>`).join('');
+ const n=man.segments.filter(s=>reviews[s.id]).length;
+ [...seg.options].forEach((o,i)=>{const s=man.segments[i];
+  o.textContent=`${reviews[s.id]?'✓ ':''}${s.id} ${s.duration}s`;});
+ revmsg.textContent=`${reviews[cur().id]?'reviewed':'not reviewed'}; ${n} of ${
+  man.segments.length} segments reviewed`;
  drawMarks();}
 function dl(name,text){const a=document.createElement('a');
  a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click();}
-expj.onclick=()=>dl(`gold-${who.value||'anon'}.json`,JSON.stringify(marks,null,1));
-expc.onclick=()=>dl(`gold-${who.value||'anon'}.csv`,
- 'segment,onset,offset,type,uncertain,stratum,annotator\n'+marks.map(m=>
- [m.segment,m.onset,m.offset,m.type,m.uncertain,m.stratum,m.annotator].join(',')).join('\n'));
-diff.onclick=async()=>{const A=JSON.parse(await fa.files[0].text()),
- B=JSON.parse(await fb.files[0].text());let out=[];
- const used=new Set();
- for(const a of A){let best=-1,bd=9;
-  B.forEach((b,i)=>{const d=Math.abs(a.onset-b.onset);
-   if(a.segment===b.segment&&d<bd){bd=d;best=i;}});
-  if(best<0||bd>0.25)out.push('A only '+JSON.stringify(a));
-  else{used.add(best);const b=B[best];
-   if(a.type!==b.type||Math.abs(a.offset-b.offset)>0.25)
-    out.push(`disagree A ${JSON.stringify(a)} B ${JSON.stringify(b)}`);}}
- B.forEach((b,i)=>{if(!used.has(i))out.push('B only '+JSON.stringify(b));});
- diffout.textContent=out.length?out.join('\n'):'no disagreements';};
+const result=()=>exportData(man.segments.map(s=>s.id),reviews,marks,who.value.trim());
+expj.onclick=()=>dl(`gold-${who.value||'anon'}.json`,JSON.stringify(result(),null,1));
+expc.onclick=()=>dl(`gold-${who.value||'anon'}.csv`,exportCsv(result()));
+diff.onclick=async()=>{diffout.textContent=compareExports(
+ JSON.parse(await fa.files[0].text()),JSON.parse(await fb.files[0].text())).join('\n');};
 </script>

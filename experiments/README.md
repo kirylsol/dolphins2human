@@ -2535,8 +2535,16 @@ not labels. Audio/manifest/proposals outside repo.
 H67_SHARDS=... H67_DIR=... python3 -I experiments/h67_gold_gate_prep.py sample
 python3 -I experiments/h67_gold_gate_prep.py synthetic
 H67_DIR=... H67_MODEL=... H67_WEIGHTS=... python3 -I experiments/h67_gold_gate_prep.py proposals
-python3 -I experiments/h67_gold_gate_prep.py score gold.json proposals.json
+python3 -I experiments/h67_gold_gate_prep.py score gold.json proposals.json manifest.json
 ```
+
+Correction (2026-12-31): the first tool cut 376 of 639 spectrograms
+short and stretched them over the full segment, and its export did not
+show which segments were reviewed. Both are fixed. Regenerate earlier
+spectrograms and redo any marks made on them. The scorer reports
+`incomplete`, never a pass, when review coverage or SNR is missing.
+Tests: `python3 -I tests/test_h67_gold_gate_prep.py` (NumPy, SciPy and
+node; parts without them are skipped).
 
 Toolkit publication: [h67-labeling-toolkit.md](h67-labeling-toolkit.md)
 documents fine-tuned weights, proposals, manifest, calibration and

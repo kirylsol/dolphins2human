@@ -1,18 +1,47 @@
 #!/usr/bin/env python3
 """H67 gold-gate preparation: frozen stratified sample, segment export,
 detector proposals (separate), H60 gate scorer, synthetic validation.
-Phases: sample | proposals | score GOLD_JSON PROPOSALS_JSON | synthetic
+Phases: sample | proposals | score GOLD_JSON PROPOSALS_JSON MANIFEST_JSON |
+        synthetic
 Env: H67_SHARDS (comma parquet paths) H67_DIR (output, outside repo)
      H67_MODEL H67_WEIGHTS (top4_over.safetensors) for proposals.
 No annotation claims; no pseudo-label hypothesis scoring."""
-import os, sys, io, json, hashlib, random, collections
-import numpy as np
+import os, sys, io, json, math, hashlib, random, collections
+try:
+    import numpy as np
+except ImportError:  # the coverage check below needs only the standard library
+    np = None
 
 SEED = 67
 TYPES = ['NSW_1','NSW_2','NSW_3','SW_Dana','SW_Luna','SW_Nana','SW_Neo',
          'SW_Nikita','SW_Shy','SW_Yosefa','unknown']
 GATE = dict(recall=0.90, recall_overlap=0.80, precision=0.90,
             type_acc=0.85, onset_mae_s=0.050, low_snr_recall=0.70)
+STRATA = ('mid', 'overlap', 'quiet')
+SR, NFFT, HOP, ROWS = 48000, 2048, 512, 160
+
+def to_48k(x, sr):
+    """Resample from the true source rate, so 48000 in the WAV header is true."""
+    from scipy.signal import resample_poly
+    g = math.gcd(SR, int(sr))
+    return resample_poly(x, SR//g, int(sr)//g).astype('float32')
+
+def spec_image(x48):
+    """Spectrogram image plus the axis the viewer needs.
+    Every STFT frame keeps its own column and every frequency bin lands in one
+    of ROWS rows. Column c is centered on its frame center, so the image spans
+    t_start..t_end (outer edges of the first and last column), which is slightly
+    inside 0..duration. Rows span 0..fmax to within one 23 Hz bin."""
+    from scipy.signal import spectrogram
+    f, t, S = spectrogram(x48, SR, nperseg=NFFT, noverlap=NFFT-HOP)
+    edges = np.linspace(0, len(f), ROWS+1).round().astype(int)
+    db = np.maximum.reduceat(10*np.log10(S + 1e-12), edges[:-1], axis=0)
+    lo, up = np.quantile(db, [0.05, 0.995])
+    px = np.clip((db-lo)/(up-lo+1e-9)*255, 0, 255).astype('uint8')
+    half = HOP/SR/2
+    return dict(w=db.shape[1], h=ROWS, fmax=SR//2, duration=len(x48)/SR,
+        t_start=float(t[0]-half), t_end=float(t[-1]+half),
+        px=px[::-1].ravel().tolist())
 
 def load_segments(paths):
     import pyarrow.parquet as pq, soundfile as sf
@@ -73,24 +102,13 @@ def sample():
         for k in keys: reserve.extend(pools[k][idx[k]:idx[k]+5])
     rng.shuffle(picked)  # annotation order blind to stratum
     import soundfile as sf
-    from scipy.signal import resample_poly, spectrogram
     manifest = []
     for n, s in enumerate(picked):
         sid = f"gold-{n:03d}"
-        x48 = resample_poly(s['_x'], 1, s['sr']//48000).astype('float32') \
-            if s['sr'] % 48000 == 0 else s['_x']
-        sf.write(f"{out}/segments/{sid}.wav", x48, 48000, subtype='PCM_16')
-        f, tt, S = spectrogram(x48, 48000, nperseg=2048, noverlap=1536)
-        keep = f <= 24000
-        db = 10*np.log10(S[keep] + 1e-12)
-        hi, wi = min(160, db.shape[0]), min(700, db.shape[1])
-        db = db[:hi*(db.shape[0]//hi), :wi*(db.shape[1]//wi)] \
-            .reshape(hi, -1, wi, db.shape[1]//wi).max(axis=(1, 3))
-        lo, up = np.quantile(db, [0.05, 0.995])
-        px = np.clip((db-lo)/(up-lo+1e-9)*255, 0, 255).astype('uint8')
-        json.dump(dict(w=wi, h=hi, fmax=24000,
-            px=px[::-1].ravel().tolist()),
-            open(f"{out}/segments/{sid}.spec.json", 'w'))
+        x48 = to_48k(s['_x'], s['sr'])
+        sf.write(f"{out}/segments/{sid}.wav", x48, SR, subtype='PCM_16')
+        with open(f"{out}/segments/{sid}.spec.json", 'w') as fh:
+            json.dump(spec_image(x48), fh)
         manifest.append(dict(id=sid, shard=s['shard'], row=s['row'],
             year=s['year'], hydrophone=s['hydrophone'],
             duration=round(s['duration'], 3), stratum_proxy=s['stratum'],
@@ -160,10 +178,45 @@ def proposals():
     print('proposals', len(props), 'per hour',
           round(len(props) / (man['total_s']/3600), 1))
 
-def score(gold, props):
-    """H60 gate exactly. gold/props: list of dicts segment,onset,offset,
-    type[,stratum,snr,uncertain]. Uncertain gold excluded, counted."""
-    gold = [g for g in gold if not g.get('uncertain')]
+def coverage_problems(gold, segments):
+    """Reasons why gold is not a complete review of the sample (empty if it is).
+    gold: h67-annotate.html export with 'reviews' and 'marks'. A mark-only list
+    from the earlier tool cannot show which segments were reviewed."""
+    if not isinstance(gold, dict) or 'reviews' not in gold or 'marks' not in gold:
+        return ['gold has no review records (mark-only export)']
+    if not segments: return ['no sample manifest to check coverage against']
+    out, seen = [], collections.Counter(r.get('segment') for r in gold['reviews'])
+    def add(what, ids):
+        ids = sorted(set(map(str, ids)))
+        if ids: out.append(f"{len(ids)} {what}: {', '.join(ids[:5])}" +
+                           (', ...' if len(ids) > 5 else ''))
+    add('sample segments not reviewed', set(segments) - set(seen))
+    add('segments reviewed more than once', [k for k in seen if seen[k] > 1])
+    add('reviews without a confirmed stratum', [r.get('segment')
+        for r in gold['reviews'] if r.get('stratum') not in STRATA])
+    add('reviews without an annotator', [r.get('segment')
+        for r in gold['reviews'] if not r.get('annotator')])
+    add('segments outside the sample', (set(seen) |
+        {m['segment'] for m in gold['marks']}) - set(segments))
+    return out
+
+def has_snr(g):
+    s = g.get('snr')
+    return isinstance(s, (int, float)) and math.isfinite(s)
+
+def score(gold, props, segments=None):
+    """H60 gate exactly. gold: adjudicated export (see coverage_problems);
+    marks and props: dicts segment,onset,offset,type[,snr,uncertain].
+    segments: every segment id in the sample. The stratum is the one confirmed
+    in the segment's review. Uncertain gold excluded, counted.
+    status is pass, fail or incomplete; incomplete never passes."""
+    problems = coverage_problems(gold, segments)
+    if problems:  # marks alone cannot tell a miss from an unreviewed segment
+        return dict(status='incomplete', problems=problems,
+                    gate={'pass': False})
+    strata = {r['segment']: r['stratum'] for r in gold['reviews']}
+    gold = [dict(g, stratum=strata[g['segment']]) for g in gold['marks']
+            if not g.get('uncertain')]
     pairs = []
     for gi, g in enumerate(gold):
         for pi, p in enumerate(props):
@@ -191,13 +244,20 @@ def score(gold, props):
         onset_mae_s=(float(np.mean([abs(gold[i]['onset'] -
                      props[match[i]]['onset']) for i in match]))
                      if match else None))
-    snr = [g.get('snr') for g in gold]
-    if all(s is not None for s in snr) and len(gold) >= 9:
+    n_missing = sum(not has_snr(g) for g in gold)
+    if n_missing:
+        problems.append(f'{n_missing} of {len(gold)} gold events have no SNR')
+    elif len(gold) < 9:
+        problems.append('fewer than 9 gold events: no SNR terciles')
+    else:
+        snr = [g['snr'] for g in gold]
         q = np.quantile(snr, [1/3, 2/3])
         r['snr_recall'] = [rec([i for i in range(len(gold))
             if (snr[i] <= q[0] if b == 0 else
                 q[0] < snr[i] <= q[1] if b == 1 else snr[i] > q[1])])
             for b in range(3)]
+        # H60: below 0.70, restrict to high SNR or model detection
+        r['low_snr_recall_ok'] = r['snr_recall'][0] >= GATE['low_snr_recall']
     r['gate'] = dict(
         recall=r['recall'] is not None and r['recall'] >= GATE['recall'],
         recall_overlap=r['recall_overlap'] is not None and
@@ -208,23 +268,37 @@ def score(gold, props):
             r['type_acc'] >= GATE['type_acc'],
         onset_mae=r['onset_mae_s'] is not None and
             r['onset_mae_s'] <= GATE['onset_mae_s'])
-    r['gate']['pass'] = all(r['gate'].values())
+    r['gate']['pass'] = all(r['gate'].values()) and not problems
+    r['status'] = ('incomplete' if problems else
+                   'pass' if r['gate']['pass'] else 'fail')
+    r['problems'] = problems
     return r
 
 def synthetic():
-    rng = np.random.default_rng(67); gold, props = [], []
+    marks, props = [], []
+    segments = ['s-overlap', 's-mid', 's-quiet']
     for i in range(200):
         on = float(i * 3); typ = TYPES[i % 10]
-        gold.append(dict(segment='s', onset=on, offset=on+0.8, type=typ,
-            stratum='overlap' if i < 60 else 'mid', snr=float(i % 30)))
+        seg = 's-overlap' if i < 60 else 's-mid'
+        marks.append(dict(segment=seg, onset=on, offset=on+0.8, type=typ,
+            snr=float(i % 30)))
         if i % 20 != 0:  # 95% recall
-            props.append(dict(segment='s', onset=on+0.03, offset=on+0.83,
+            props.append(dict(segment=seg, onset=on+0.03, offset=on+0.83,
                 type=typ if i % 25 else 'SW_Neo', confidence=0.9))
-    props += [dict(segment='s', onset=1000+i*3, offset=1000.8+i*3,
+    props += [dict(segment='s-mid', onset=1000+i*3, offset=1000.8+i*3,
               type='SW_Neo', confidence=0.6) for i in range(5)]
-    r = score(gold, props); print(json.dumps(r, indent=1, default=float))
-    assert abs(r['recall'] - 0.95) < 1e-9 and r['gate']['pass']
-    bad = score(gold, props[:50]); assert not bad['gate']['pass']
+    # s-quiet is reviewed and has no whistles
+    reviews = [dict(segment=s, stratum=s[2:], annotator='synthetic')
+               for s in segments]
+    gold = dict(reviews=reviews, marks=marks)
+    r = score(gold, props, segments)
+    print(json.dumps(r, indent=1, default=float))
+    assert abs(r['recall'] - 0.95) < 1e-9 and r['status'] == 'pass'
+    assert score(gold, props[:50], segments)['status'] == 'fail'
+    for bad in (marks, dict(reviews=reviews[:2], marks=marks), dict(
+            reviews=reviews, marks=[dict(m, snr=None) for m in marks])):
+        b = score(bad, props, segments)
+        assert b['status'] == 'incomplete' and not b['gate']['pass']
     print('synthetic PASS')
 
 if __name__ == '__main__':
@@ -233,5 +307,9 @@ if __name__ == '__main__':
     elif phase == 'proposals': proposals()
     elif phase == 'synthetic': synthetic()
     elif phase == 'score':
-        print(json.dumps(score(json.load(open(sys.argv[2])),
-              json.load(open(sys.argv[3]))), indent=1, default=float))
+        if len(sys.argv) != 5:
+            sys.exit('usage: score GOLD_JSON PROPOSALS_JSON MANIFEST_JSON')
+        gold, props, man = (json.load(open(p)) for p in sys.argv[2:5])
+        r = score(gold, props, [m['id'] for m in man['segments']])
+        print(json.dumps(r, indent=1, default=float))
+        if r['status'] == 'incomplete': sys.exit(2)
