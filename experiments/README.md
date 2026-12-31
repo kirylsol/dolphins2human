@@ -2,6 +2,15 @@
 
 Run from the root of a clone with **Python 3.11 or newer** (written with 3.13). Keep all source material outside the checkout. The [source ledger](../SOURCES.md) gives each dataset's credits and terms.
 
+For the [H66 listening audit](h66-listening-audit.md), run
+`python3 -I experiments/h66_listening_audit.py` without downloads.
+Expect 40 joint positives, 31 joint negatives and eight alerts where Astra
+heard a whistle and all three Neon reviewers heard none. The
+[alert index](h66-listening-alerts.csv) gives 75 segments, 728 seconds and
+70.4% to 72.6% agreement with one segment left out.
+[Check H67 recording reuse](h66-listening-audit.md#reproduce-the-counts)
+with the published manifest.
+
 ## Start with one download
 
 This reads the wild bottlenose dolphin whistle contours from DCLDE 2011 ([S02](../SOURCES.md#s02)). It needs no account and no third-party Python package. The annotations are about 60 MB.
