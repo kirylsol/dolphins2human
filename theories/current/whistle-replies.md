@@ -7,6 +7,17 @@ needs: A reply forecast that beats each dolphin's own whistle rate and a within-
 
 **Stage:** [REPLY](../../README.md#what-can-one-dolphin-tell-another). **Status:** open. Tested on OpenWhistle test sessions (H6, 2026-12-21: supported by the plan's rule, resting on two pairs; [Result 2026-12-21](#result-2026-12-21)), directly read and time-shifted (H10, 2026-12-22: Neo then Dana exchange, Nana then Yosefa inconclusive; [Round three](#round-three-timing-and-direct-reading-h10-2026-12-22)), searched in continuous audio (H14, 2026-12-22: inconclusive—Neo marks Dana nearby in 2019–2020 without preferred order, and Dana is absent in 2021–2024; [H14](#continuous-audio-h14-2026-12-22)), tested with an omnibus multi-scale timing + marks + shadow-bout control across all seven signature types (H16, 2026-12-22: supported on held-out timing beyond tight twins and pair/overlap ablations, marks alone null under tight twins; [Round four](#round-four-omnibus-multi-scale-timing-marks-and-shadow-bout-control-h16-2026-12-22)), and tested for an H15 ending-drop turn-yielding cue (H24, 2026-12-22: failed for a ≥+0.03 cross-type onset lift; [Ending-drop cue](#ending-drop-cue-h24-2026-12-22)), and tested for repetition insistence (H26, 2026-12-22: inconclusive for a ≥+0.03 cross-type onset lift after a repeated signature; [Repetition insistence](#repetition-insistence-h26-2026-12-22)), and tested for SNR audibility (H31, 2026-12-23: inconclusive for a ≥+0.03 cross-type onset lift after a high-SNR signature, with annotation-bias probes live; [SNR audibility](#snr-audibility-h31-2026-12-23)), and tested for duration effort (H32, 2026-12-23: adjusted RD +0.0259 below the +0.03 bar, inconclusive, with any-label placebo and same-type rises keeping dense-stretch annotation live; [Duration effort](#duration-effort-h32-2026-12-23)), and tested for bout initiation (H33, 2026-12-23: adjusted RD −0.0116, inconclusive, interval just covering +0.03; [Bout initiation](#bout-initiation-h33-2026-12-23)), and tested for FM extent (H35, 2026-12-23: adjusted RD +0.0068, inconclusive, any-label placebo larger than the primary; [FM extent](#fm-extent-h35-2026-12-23)), and tested for chorus diversity (H38, 2026-12-23: adjusted RD −0.0312, inconclusive by abstention, leaning against; [Chorus diversity](#chorus-diversity-h38-2026-12-23)).
 
+## What a detector alert can tell us (H66 follow-up, 2026-12-28)
+
+A single alert can cover both sides of an exchange. In an exploratory
+[blind listening audit](../../experiments/h66-listening-audit.md) of
+100 [S01](../../SOURCES.md#s01) development alerts, a three-Neon majority
+heard several whistles in 30 and Astra in 41. Both missed the same two
+reference whistles on a separate 20-clip screen. We still need independent
+event boundaries and coverage outside alerts. The
+[validation plan](../../experiments/h66-listening-plan.md) keeps these
+recordings out of the independent test. Reply scoring remains on hold.
+
 ## Whistle order and caller identity (H28, 2026-12-23)
 
 [H28 results and counterexamples](../failed/F28-whistle-order.md) qualify H6 and
@@ -3080,6 +3091,14 @@ with independently adjudicated references.
 [Reproduction commands](../../experiments/README.md#h66-t02-fine-tune-wav2vec2-with-background-class)
 
 ## Gold-gate preparation (H67, 2026-12-27)
+
+**Update, 2026-12-31.** Do not annotate or score this sample yet. It shares
+72 segments with H66 development, and its independent part from 2021 onward
+is at least 1,001 seconds short of H60's two hours, reserves included. The
+annotation tool also needs a corrected time axis and a record of reviewed
+segments. See the
+[listening audit](../../experiments/h66-listening-audit.md#protect-the-independent-test).
+The original note follows.
 
 H60 gate is now executable: frozen 2.02 h stratified sample
 (639 segments, >=32 min overlap-proxy and quiet-proxy, seed 67),
