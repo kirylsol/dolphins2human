@@ -2263,6 +2263,38 @@ events/session): 80% reduced-form primary-rule power at 35 sessions /
 700 events; 90% at 45 / 900. Two runs deterministic apart from runtime.
 Ends `plan verdict: proposal (design ready, test not yet runnable)`.
 
+## H49 redesign
+
+[T02 proposal and calibration](../theories/current/whistle-replies.md#h49-redesign) ·
+[Plan](h49-redesign-plan.md) · [Window scorer](h49_windows.py)
+
+The independent model tests the full set of *simulated* decision criteria
+conditional on adequate detectors and the stated availability of matched
+controls. No recording or external dataset is needed. Python 3.13,
+NumPy 2.2.6 and SciPy 1.16.1 were used. In an isolated environment run
+
+```sh
+python3 -m pip install numpy==2.2.6 scipy==1.16.1
+python3 -I experiments/h49_redesign.py --reps 2000
+python3 -I experiments/h49_redesign.py --reps 2000 --min-points 3
+python3 -I -m unittest discover -s tests -p 'test_h49*' -v
+```
+
+The output reports mean usable counts, mean overlap and delayed differences
+in percentage points, worlds with a positive simultaneous lower bound
+(`sig-any`), worlds reaching the selected minimum on either estimate (`bar-any`),
+and counts passing each window and either window. Seeds are [4902, days]
+with NumPy's default generator. At 35 dates the default five-point rule
+gives `pass-any` counts of
+0 for null, 146 for overlap05, 180 for delayed05, 619 for overlap08 and
+acute, and 339 for ideal05, each out of 2,000. With `--min-points 3`,
+expect 1, 147, 180, 621, 621 and 345 respectively. This sensitivity run
+also checks that no five-point pass was lost on the same draws. It
+retains the two-window design and changes only the estimate cutoff.
+A separate loop recounts
+the first five decisions per cell. A small run with `--reps 50` is a
+smoke test only. Never use these synthetic rates as sample requirements.
+
 ## H65 (T02): Wav2Vec2 detector-labeling pilot
 
 Plan: [h65-detector-pilot-plan.md](h65-detector-pilot-plan.md).
@@ -2482,3 +2514,39 @@ reference indices, assignment pairs, predictions, recording-day totals
 and leave-day-out estimates. Indices are zero-based in sorted time
 order. Each pair of results lists H66 first and the rotated control
 second. Never use the S21 test files to select a threshold for this run.
+
+## H67 (T02): gold-gate preparation
+
+Plan: [h67-gold-gate-prep-plan.md](h67-gold-gate-prep-plan.md).
+Preparation only, no annotation/gate result. Frozen seed-67 sample
+from pretraining shards 00000/00001/00070/00141 (rev 54c553f649):
+639 segments, 7,255.6 s (2.02 h); overlap-proxy 1,924.8 s,
+quiet-proxy 1,967.6 s, mid 3,363.2 s (proxy = RMS+spectral flux
+quartile, annotator confirms true overlap/quiet; reserve list in
+manifest). Years 2019-2024, leakage-risk 2019-2020 capped 600 s.
+Blind annotation tool h67-annotate.html (spectrogram drag-mark,
+type/unknown/uncertain, JSON/CSV export, adjudication diff,
+proposals never loaded blind), instructions/effort in
+h67-annotator-instructions.md (~6-11 person-hours total).
+Gate scorer implements H60 exactly (recall/overlap/precision/
+type/onset MAE/SNR terciles), validated on synthetic gold
+(recall 0.95 recovered, gate pass; truncated proposals fail).
+Detector proposals (H66 top4_over, thr 0.5, contiguous-window
+merge) computed separately outside repo: 1,873 proposals,
+929/h, 76% SW_Yosefa, 589 in quiet-proxy stratum — far above
+H66 slice 147/h (1 s gap merge) and a warning that continuous
+precision is likely poor; gate will measure it, proposals are
+not labels. Audio/manifest/proposals outside repo.
+
+```sh
+H67_SHARDS=... H67_DIR=... python3 -I experiments/h67_gold_gate_prep.py sample
+python3 -I experiments/h67_gold_gate_prep.py synthetic
+H67_DIR=... H67_MODEL=... H67_WEIGHTS=... python3 -I experiments/h67_gold_gate_prep.py proposals
+python3 -I experiments/h67_gold_gate_prep.py score gold.json proposals.json
+```
+
+Toolkit publication: [h67-labeling-toolkit.md](h67-labeling-toolkit.md)
+documents fine-tuned weights, proposals, manifest, calibration and
+annotation tools for contributors. Binary assets go to a fork
+release (models/datasets stay outside repo); proposals are
+provisional, not labels, continuous precision unknown.
