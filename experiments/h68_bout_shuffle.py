@@ -34,14 +34,7 @@ def day(name):
     return datetime.strptime(name[4:15], "%d_%b_%Y").date().isoformat()
 
 
-def load(folder):
-    files = [folder / f for f in ("labels.csv", "f0.csv")]
-    if tuple(hashlib.sha256(f.read_bytes()).hexdigest() for f in files) not in HASHES:
-        raise ValueError("unexpected S01 inputs, see H68 in experiments/README.md")
-    sessions = defaultdict(list)
-    with files[0].open(newline="") as f:
-        for r in csv.DictReader(f):
-            sessions[r["name"]].append(r)
+def outside_test_days(sessions):
     if any(len({r["split"] for r in rows}) != 1 for rows in sessions.values()):
         raise ValueError("session in multiple splits")
     split = {s: rows[0]["split"] for s, rows in sessions.items()}
@@ -52,7 +45,18 @@ def load(folder):
         for label, group in (("all", names), ("outside test dates", keep)):
             print(part, label, len({day(s) for s in group}), "days,", len(group), "sessions,",
                   sum(len(sessions[s]) for s in group), "labels")
-    kept = {s: rows for s, rows in sessions.items() if day(s) not in test_days}
+    return {s: rows for s, rows in sessions.items() if day(s) not in test_days}
+
+
+def load(folder):
+    files = [folder / f for f in ("labels.csv", "f0.csv")]
+    if tuple(hashlib.sha256(f.read_bytes()).hexdigest() for f in files) not in HASHES:
+        raise ValueError("unexpected S01 inputs, see H68 in experiments/README.md")
+    sessions = defaultdict(list)
+    with files[0].open(newline="") as f:
+        for r in csv.DictReader(f):
+            sessions[r["name"]].append(r)
+    kept = outside_test_days(sessions)
     tracks = {(r["split"], r["index"]): [] for rows in kept.values() for r in rows
               if r["label_name"].startswith("SW_")}
     with files[1].open(newline="") as f:
@@ -122,6 +126,8 @@ def score_session(rows, tracks, rng, counts):
     span = np.ptp([float(r["onset"]) for r in rows])
     if n < 10 or span < 600:
         counts["anchors in excluded sessions"] += n
+        reason = "both" if n < 10 and span < 600 else "span" if span < 600 else "anchors"
+        counts["sessions excluded for " + reason] += 1
         return n, span, None
 
     scores, composite = [], []
@@ -136,6 +142,7 @@ def score_session(rows, tracks, rng, counts):
             dn = dist[p[:, i], p[:, j]]
             df = dist[p[:, i, None], p[:, k]]
             scores.append(dn - np.median(df, axis=1))
+            counts["negative anchors"] += int(scores[-1][0] < 0)
             cost = dist[i] + .15 * np.abs(logd[i] - logd)
             composite.append(cost[j] - np.median(cost[k]))
     return n, span, (np.median(scores, axis=0), np.median(composite))
@@ -163,6 +170,7 @@ def main(folder):
     rng, boot = [np.random.default_rng(s) for s in np.random.SeedSequence(68).spawn(2)]
     scores, composite, anchors = {}, {}, {}
     counts = Counter()
+    print(len(sessions), "sessions on", len({day(s) for s in sessions}), "distinct non-test days")
     print("session split labels span_s anchors shape_delta null_median with_duration")
     for s, rows in sorted(sessions.items()):
         n, span, result = score_session(rows, tracks, rng, counts)
@@ -174,16 +182,22 @@ def main(folder):
         scores[s], composite[s] = result
         print(f"{scores[s][0]:+.6f} {np.median(scores[s][1:]):+.6f} {composite[s]:+.6f}")
     print(dict(counts))
+    for part in ("train", "validation"):
+        group = [s for s in scores if sessions[s][0]["split"] == part]
+        print(part, "qualified", len({day(s) for s in group}), "days,", len(group), "sessions,",
+              sum(anchors[s] for s in group), "anchors")
     if not scores:
         print("inconclusive (no qualifying sessions)")
         return
     daily = by_day(scores)
-    obs, *null = np.median(daily, axis=0)
-    tail = int(np.count_nonzero(np.asarray(null) <= obs))
+    pooled = np.median(daily, axis=0)
+    obs, null = pooled[0], pooled[1:]
+    tail = int(np.count_nonzero(null <= obs))
     p = (1 + tail) / (DRAWS + 1)
     neg = sum(int(v[0] < 0) for v in scores.values())
     ci = np.percentile(np.median(boot.choice(daily[:, 0], (10000, len(daily))), axis=1), [2.5, 97.5])
     print(f"{sum(anchors.values())} anchors, {neg}/{len(scores)} negative sessions, {len(daily)} days")
+    print(int((daily[:, 0] < 0).sum()), "negative days")
     print(f"observed {obs:+.6f}, day CI [{ci[0]:+.6f}, {ci[1]:+.6f}], with duration {np.median(by_day(composite)):+.6f}")
     print(f"null median {np.median(null):+.6f}, tail {tail}/{DRAWS}, p={p:.4f}")
     if len(daily) > 1:

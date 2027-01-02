@@ -1,9 +1,11 @@
 """Small synthetic controls for H68."""
 
 import importlib.util
+import io
 import sys
 import unittest
 from collections import Counter
+from contextlib import redirect_stdout
 from pathlib import Path
 
 HAS_NUMPY = importlib.util.find_spec("numpy") is not None
@@ -15,6 +17,16 @@ if HAS_NUMPY:
 
 @unittest.skipUnless(HAS_NUMPY, "H68 needs NumPy")
 class BoutTests(unittest.TestCase):
+    def test_exclude_all_sessions_on_test_dates(self):
+        rows = {"13-11-19-1221": [dict(split="test")],
+                "Exp_13_Nov_2019_0915am": [dict(split="train")],
+                "Exp_14_Nov_2019_0845am": [dict(split="validation")]}
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(list(h68.outside_test_days(rows)), ["Exp_14_Nov_2019_0845am"])
+        rows["13-11-19-1221"].append(dict(split="train"))
+        with self.assertRaises(ValueError):
+            h68.outside_test_days(rows)
+
     def test_minute_edges_and_unordered_pairs(self):
         onset = np.array([0, 59.9, 60, 61, 119, 120])
         p = h68.shuffle(onset, np.random.default_rng(68), 50)

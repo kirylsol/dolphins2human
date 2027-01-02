@@ -2568,3 +2568,31 @@ documents fine-tuned weights, proposals, manifest, calibration and
 annotation tools for contributors. Binary assets go to a fork
 release (models/datasets stay outside repo); proposals are
 provisional, not labels, continuous precision unknown.
+
+## H68 within-minute control for H3o B
+
+[Plan](h68-bout-shuffle-plan.md) · [Result and exclusions](../theories/current/bout-repetition.md#h68-a-shuffle-within-each-minute).
+Uses Mustun et al. (2026), [S01](../SOURCES.md#s01) OpenWhistle
+classification, unbalanced, revision `1026daf811f1f134d98a977e0cdd1e1129692497`
+(CC BY 4.0). Run in a virtual environment with NumPy and PyArrow
+(tested with Python 3.14, NumPy 2.6.0 and PyArrow 27.0.0).
+
+```sh
+D="$HOME/dolphin-inputs/h68"
+python3 -I experiments/fetch_h68.py "$D"
+python3 -I experiments/h68_bout_shuffle.py "$D"
+python3 -I -m unittest discover -s tests -p 'test_h68*.py' -v
+```
+
+Choose a **new** directory outside the checkout. The fetcher requests
+13.74 MB of Parquet byte ranges, including footers, and skips audio and
+images. It needs HTTP range support and may pause for rate limits.
+The two CSVs contain just the columns needed here. If you already have
+the full H3o export, skip fetching and point the analysis at that folder
+instead (NumPy only). It checks both SHA-256 hashes against the matching
+pair in [the script](h68_bout_shuffle.py).
+
+Expect 883 anchors, 25/32 negative sessions, 18 days. Median shape
+difference −0.007966 vs shuffled −0.006568 (1,608/4,999 at or below,
+p = 0.3218), final line `inconclusive`. The table includes excluded
+sessions. There is no manual labelling step.

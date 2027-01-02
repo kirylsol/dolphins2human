@@ -1,11 +1,11 @@
 ---
 id: NEW-bout-repetition
 title: Bout repetition, does a wild whistle resemble the next whistle more than one a few minutes later?
-needs: A within-signature-type test on more OpenWhistle sessions (or wild recordings annotated without gaps for 10 minutes or more) with a 60-second block-shuffle control and far as a median, to tell bouts from identity and drift.
+needs: A within-minute comparison on continuous recordings from additional groups, with reviewed contours and independently identified callers. H68 found that nearby whistles were more alike on other OpenWhistle dates but could not separate that effect from local changes in the mix of contours.
 ---
 # Bout repetition
 
-**Stage:** [PATTERN](../../README.md#what-can-one-dolphin-tell-another). **Status:** open. Inconclusive on DCLDE 2011 (files too short). On OpenWhistle (2026-12-22) part A is supported (a whistle is closer to the next labelled whistle than to whistles minutes later) and part B is refuted (within one signature type, nearby renditions are not closer than renditions minutes apart), so the part A effect fits identity, the plan's named rival, better than within-signature bouts.
+**Stage:** [PATTERN](../../README.md#what-can-one-dolphin-tell-another). **Status:** open. Inconclusive on DCLDE 2011 (files too short). On OpenWhistle (2026-12-22) part A is supported (a whistle is closer to the next labelled whistle than to whistles minutes later) and part B is refuted (within one signature type, nearby renditions are not closer than renditions minutes apart), so the part A effect fits identity, the plan's named rival, better than within-signature bouts. [H68](#h68-a-shuffle-within-each-minute) found a small within-type difference on other days. It did not clear the local shuffle control.
 
 Bottlenose signature whistles are often produced in bouts of near-identical repeats, a pattern described mainly from recordings of known animals such as Sarasota's ([S04](../../SOURCES.md#s04)). If wild groups recorded on one hydrophone do the same, a whistle should resemble the whistle that follows it within seconds more than whistles from the same recording minutes away. This track is related to [T03 · Copies](copies.md) (similarity between whistle types) and [T01 · Whose whistle?](whose-whistle.md) (a bout of repeats would be one animal's signature).
 
@@ -138,9 +138,89 @@ The script prints 14 choices fixed before scoring. The ones that matter most: ab
 - **B is small.** Seven sessions qualify and the interval's upper end is +0.003, so "refuted" is the plan's rule applied to a thin sample, not a strong negative.
 - **Labels are not exhaustive and come in clusters.** "Next labelled whistle" is not "next whistle"; unlabelled whistles between two labels are invisible here.
 - **A signature type is not a verified caller.** In a pod of seven, two renditions of `SW_Luna` most likely come from Luna, but copies by others are possible ([T03](copies.md)).
-- **The shift null keeps neighbours together** (round one's limit), so it tests clock gaps beyond order, not chance. The block-shuffle drift control is still not run.
+- **The shift null keeps neighbours together** (round one's limit), so it tests clock gaps beyond order, not chance. The block-shuffle drift control was left for [H68](#h68-a-shuffle-within-each-minute).
 - **One captive pod and one hydrophone setup.** This is a reanalysis of OpenWhistle, not a biological replication in the wild.
 
 ### Next test
 
 Within each signature type, compare near pairs against a shuffle of renditions inside 60-second blocks of the same session, and weight far partners by a median rather than a mean. If within-type near pairs still do not beat that control on sessions outside the test split, the "bout" pattern on one hydrophone is mostly who is whistling, not how a dolphin repeats itself.
+
+## H68 A shuffle within each minute
+
+**Inconclusive, 2027-01-02.** In 25 of 32 sessions the next labelled
+whistle of the same signature type was closer in shape than typical
+renditions minutes later. But we often got as much resemblance after
+scrambling the order within each minute. These data do not establish
+that one rendition predicts the next beyond the local mix.
+
+[Plan](../../experiments/h68-bout-shuffle-plan.md) (7e27661) ·
+[Run the analysis](../../experiments/README.md#h68-within-minute-control-for-h3o-b) ·
+[Earlier result F06](../failed/F06-bout-repetition-openwhistle.md)
+
+**What changed from H3o B.** The old rotation kept neighbouring
+contours together. Here we shuffle contours without replacement
+within each session, signature type and 60 s block. Blocks start at
+recording time zero. We keep the times and all partner links fixed.
+Even eligible contours without partners can move. For 852 of 883 near
+pairs the shuffle could change at least one member of the unordered pair.
+It preserves local variation in which contours are present, including
+changes due to tracking or recording conditions.
+
+At offset, predict closer resemblance to the first retained same-type
+onset 0.1–10 s later than to the median of all same-type renditions
+starting 60–300 s later. We score this conditional prediction only
+when both are available. Distance is dynamic time warping (DTW) on
+30 log-frequency points after subtracting each contour's mean. We
+take the median of near minus median far per session, then per day,
+then across days. Negative values favour near.
+
+| Planned comparison | Observed | Criterion |
+| --- | ---: | --- |
+| Negative sessions | 25/32 (78%) | ≥70% |
+| Median shape difference | −0.00797 | 10,000 day resamples gave a 95% interval wholly below zero [−0.01874, −0.00232] |
+| Within-minute shuffle | median −0.00657 | 1,608/4,999 draws as low or lower, p = 0.3218 with the plus-one correction, above 0.025 |
+
+The interval measures the raw near–far contrast. The shuffle asks
+whether the observed order adds information. That last check failed,
+and the interval still includes the planned −0.01 target. Restoring
+H3o's duration penalty gives −0.01240 as a sensitivity check only.
+
+### Which days contributed?
+
+Mustun et al. (2026), [S01](../../SOURCES.md#s01), Eilat, November 2019
+to March 2020. No session crossed splits. We used only session names
+from H3o's test split (1,253 rows, 62 sessions) to remove **all 44 test
+dates**. This excluded another 3,691 rows in 101 sessions. Nothing
+was fitted. These are other dates from the same collection.
+
+| Split | All rows / sessions / days | Outside test dates | Scored anchors / sessions / days |
+| --- | ---: | ---: | ---: |
+| Train | 5,848 / 145 / 59 | 2,713 / 68 / 25 | 710 / 25 / 14 |
+| Validation | 1,253 / 54 / 40 | 697 / 30 / 20 | 173 / 7 / 7 |
+| Combined, counting each day once | 7,101 / 199 / 68 | 3,410 / 98 / 28 | 883 / 32 / 18 |
+
+- Excluded 263 non-signature labels and 38 with fewer than five usable
+  frames. Of 3,109 retained whistles, 1,448 lacked a near partner and
+  another 655 lacked a far partner. Of the 1,006 left, 123 came from
+  excluded sessions. Of 66 excluded sessions, 51 had too few
+  anchors (<10), one had too short a span (<600 s) and 14 failed both checks.
+- Near was closer for 504/883 anchors and 14/18 days. Partners can
+  recur. The session with most anchors, `Exp_08_Jan_2020_1245pm`,
+  went the other way (+0.01504, 66 anchors), as did
+  `Exp_16_Jan_2020_1245pm` (+0.03172, 34). Omitting the largest
+  session gave −0.00951. Omitting one day gave −0.00880 to −0.00713.
+- A separate implementation read the Parquet columns directly and
+  reproduced eligibility, DTW, pooled scores and the day interval.
+  Random ranks within blocks (seed 20270102, 4,999 draws) gave
+  p = 0.3260. This checks computation on the same recordings.
+
+**Limits.** Luna and Neo labels account for 510 and 300 anchors.
+The other labels contributed 47 Nikita, 17 Nana, 7 Yosefa, 2 Dana
+and 0 Shy. [H28](../failed/F28-whistle-order.md) explains why type
+cannot identify the producer. Labels are selective and [H21](tracker-and-power-audit.md)
+found pitch tracking errors. The test assumes shapes can be exchanged
+within each type and minute, even across different durations. It can
+miss repetition that fills a whole block, and faster changes in noise
+can mimic repetition. We did not audit audio or compare recorders.
+A decisive follow-up needs continuous coverage, reviewed contours and
+known callers in additional groups.
